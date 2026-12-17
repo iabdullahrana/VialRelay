@@ -1,0 +1,79 @@
+name: VialRelay CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server-quality-and-build:
+    name: Server — Lint, Unit Tests & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    env:
+      NODE_ENV: test
+      PORT: 4000
+      DATABASE_URL: postgresql://vialrelay:vialrelay_test_pw@localhost:5432/vialrelay_test
+      JWT_SECRET: ci_test_jwt_secret_minimum_32_characters_long_012345
+      JWT_EXPIRES_IN: 15m
+      JWT_REFRESH_SECRET: ci_test_refresh_secret_min_32_characters_long_012345
+      JWT_REFRESH_EXPIRES_IN: 7d
+      CLIENT_ORIGIN: http://localhost:5173
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install server dependencies
+        run: npm ci
+
+      - name: Lint server
+        run: npm run lint
+
+      - name: Run server unit tests
+        run: npm test
+
+      - name: Build server
+        run: npm run build
+
+  client-quality-and-build:
+    name: Client — Lint & Production Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    env:
+      VITE_API_BASE_URL: http://localhost:4000/api/v1
+      VITE_APP_NAME: VialRelay
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install client dependencies
+        run: npm ci
+
+      - name: Lint client
+        run: npm run lint
+
+      - name: Build client
+        run: npm run build

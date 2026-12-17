@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vialrelay-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vialrelay}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vialrelay_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-vialrelay_db}
+    ports:
+      - '${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      - vialrelay_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-vialrelay} -d ${POSTGRES_DB:-vialrelay_db}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: vialrelay-pgadmin
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@vialrelay.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin123}
+    ports:
+      - '${PGADMIN_PORT:-5050}:80'
+    volumes:
+      - vialrelay_pgadmin:/var/lib/pgadmin
+
+volumes:
+  vialrelay_pgdata:
+  vialrelay_pgadmin:

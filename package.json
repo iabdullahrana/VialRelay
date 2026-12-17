@@ -1,0 +1,39 @@
+{
+  "name": "vialrelay-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VialRelay — Inter-Hospital Emergency Biologic Borrowing & IOU Clearinghouse",
+  "scripts": {
+    "dev": "concurrently -n SERVER,CLIENT -c blue,green \"npm --prefix server run start:dev\" \"npm --prefix client run dev\"",
+    "dev:server": "npm --prefix server run start:dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "lint": "npm --prefix server run lint && npm --prefix client run lint",
+    "test": "npm --prefix server test",
+    "format": "prettier --write \"{client/src,server/src,server/test,docs}/**/*.{js,jsx,ts,json,css,md}\"",
+    "format:check": "prettier --check \"{client/src,server/src,server/test,docs}/**/*.{js,jsx,ts,json,css,md}\"",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.8.0",
+    "@commitlint/config-conventional": "^19.8.0",
+    "concurrently": "^9.1.2",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.5.0",
+    "prettier": "^3.5.3"
+  },
+  "lint-staged": {
+    "client/**/*.{js,jsx,css,json}": [
+      "prettier --write"
+    ],
+    "server/**/*.{ts,json}": [
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml}": [
+      "prettier --write"
+    ]
+  }
+}
