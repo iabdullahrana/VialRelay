@@ -6,6 +6,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
+import { BatchesModule } from './batches/batches.module.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
 import { HospitalScopeGuard } from './common/guards/hospital-scope.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
@@ -32,6 +33,7 @@ import { UsersModule } from './users/users.module.js';
     HospitalsModule,
     UsersModule,
     DrugsModule,
+    BatchesModule,
   ],
   controllers: [AppController],
   providers: [
