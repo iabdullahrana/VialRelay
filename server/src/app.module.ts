@@ -11,6 +11,9 @@ import { HospitalScopeGuard } from './common/guards/hospital-scope.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 import { envValidationSchema } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
+import { DrugsModule } from './drugs/drugs.module.js';
+import { HospitalsModule } from './hospitals/hospitals.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
@@ -26,6 +29,9 @@ import { DatabaseModule } from './database/database.module.js';
     ]),
     DatabaseModule,
     AuthModule,
+    HospitalsModule,
+    UsersModule,
+    DrugsModule,
   ],
   controllers: [AppController],
   providers: [
