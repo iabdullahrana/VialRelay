@@ -1,0 +1,323 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import type { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
+import type { PaginatedResponse } from '../common/dto/pagination-query.dto.js';
+import { assertHospitalAccess } from '../common/guards/hospital-scope.guard.js';
+import { BiologicBatch } from '../database/entities/biologic-batch.entity.js';
+import { Drug } from '../database/entities/drug.entity.js';
+import { EmergencyLoan } from '../database/entities/emergency-loan.entity.js';
+import { Hospital } from '../database/entities/hospital.entity.js';
+import { UserRole } from '../database/enums/domain.enums.js';
+import type { CreateBatchDto, UpdateBatchDto } from './dto/batch.dto.js';
+import type { NetworkSearchDto, QueryBatchesDto } from './dto/query-batches.dto.js';
+import {
+  computeExpiryMetrics,
+  type ExpiryStatus,
+  haversineDistanceKm,
+  isIsoDateInPast,
+} from './utils/batch-metrics.js';
+
+export interface EnrichedBatch {
+  id: string;
+  drugId: string;
+  hospitalId: string;
+  lotNumber: string;
+  expiryDate: string;
+  unitsAvailable: number;
+  unitsReserved: number;
+  storageBay: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  drug?: Drug;
+  hospital?: Hospital;
+  daysUntilExpiry: number;
+  expiryStatus: ExpiryStatus;
+}
+
+export interface NetworkSearchResult extends EnrichedBatch {
+  distanceKm: number | null;
+}
+
+@Injectable()
+export class BatchesService {
+  constructor(
+    @InjectRepository(BiologicBatch)
+    private readonly batchRepository: Repository<BiologicBatch>,
+    @InjectRepository(Drug)
+    private readonly drugRepository: Repository<Drug>,
+    @InjectRepository(Hospital)
+    private readonly hospitalRepository: Repository<Hospital>,
+    @InjectRepository(EmergencyLoan)
+    private readonly loanRepository: Repository<EmergencyLoan>,
+  ) {}
+
+  private toEnriched(batch: BiologicBatch, now: Date = new Date()): EnrichedBatch {
+    const { daysUntilExpiry, expiryStatus } = computeExpiryMetrics(batch.expiryDate, now);
+    return {
+      id: batch.id,
+      drugId: batch.drugId,
+      hospitalId: batch.hospitalId,
+      lotNumber: batch.lotNumber,
+      expiryDate: batch.expiryDate,
+      unitsAvailable: batch.unitsAvailable,
+      unitsReserved: batch.unitsReserved,
+      storageBay: batch.storageBay,
+      createdAt: batch.createdAt,
+      updatedAt: batch.updatedAt,
+      drug: batch.drug,
+      hospital: batch.hospital,
+      daysUntilExpiry,
+      expiryStatus,
+    };
+  }
+
+  async findAll(query: QueryBatchesDto): Promise<PaginatedResponse<EnrichedBatch>> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+
+    const qb = this.batchRepository
+      .createQueryBuilder('batch')
+      .leftJoinAndSelect('batch.drug', 'drug')
+      .leftJoinAndSelect('batch.hospital', 'hospital');
+
+    if (query.q?.trim()) {
+      const pattern = `%${query.q.trim().toLowerCase()}%`;
+      qb.andWhere(
+        '(LOWER(batch.lotNumber) LIKE :pattern OR LOWER(drug.genericName) LIKE :pattern OR LOWER(drug.code) LIKE :pattern OR LOWER(hospital.name) LIKE :pattern)',
+        { pattern },
+      );
+    }
+
+    if (query.drugId) {
+      qb.andWhere('batch.drugId = :drugId', { drugId: query.drugId });
+    }
+
+    if (query.hospitalId) {
+      qb.andWhere('batch.hospitalId = :hospitalId', { hospitalId: query.hospitalId });
+    }
+
+    if (query.expiresWithinDays !== undefined) {
+      const today = new Date();
+      const cutoff = new Date(today);
+      cutoff.setUTCDate(cutoff.getUTCDate() + query.expiresWithinDays);
+      qb.andWhere('batch.expiryDate >= :today AND batch.expiryDate <= :cutoff', {
+        today: today.toISOString().slice(0, 10),
+        cutoff: cutoff.toISOString().slice(0, 10),
+      });
+    }
+
+    switch (query.sort) {
+      case 'expiry_desc':
+        qb.orderBy('batch.expiryDate', 'DESC');
+        break;
+      case 'units_desc':
+        qb.orderBy('batch.unitsAvailable', 'DESC').addOrderBy('batch.expiryDate', 'ASC');
+        break;
+      case 'lot_asc':
+        qb.orderBy('batch.lotNumber', 'ASC');
+        break;
+      case 'expiry_asc':
+      default:
+        qb.orderBy('batch.expiryDate', 'ASC');
+        break;
+    }
+
+    qb.skip((page - 1) * limit).take(limit);
+
+    const [rows, total] = await qb.getManyAndCount();
+    const now = new Date();
+    return {
+      data: rows.map((row) => this.toEnriched(row, now)),
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
+  }
+
+  async networkSearch(
+    query: NetworkSearchDto,
+    user: AuthenticatedUser,
+  ): Promise<{ origin: { lat: number; lng: number } | null; results: NetworkSearchResult[] }> {
+    const minUnits = query.units ?? 1;
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    const excludeHospitalId =
+      query.excludeHospitalId ??
+      (user.role === UserRole.PHARMACIST ? (user.hospitalId ?? undefined) : undefined);
+
+    let origin: { lat: number; lng: number } | null = null;
+    if (query.lat !== undefined && query.lng !== undefined) {
+      origin = { lat: query.lat, lng: query.lng };
+    } else if (user.hospitalId) {
+      const callerHospital = await this.hospitalRepository.findOne({
+        where: { id: user.hospitalId },
+      });
+      if (callerHospital) {
+        origin = { lat: callerHospital.lat, lng: callerHospital.lng };
+      }
+    }
+
+    const qb = this.batchRepository
+      .createQueryBuilder('batch')
+      .innerJoinAndSelect('batch.drug', 'drug')
+      .innerJoinAndSelect('batch.hospital', 'hospital')
+      .where('batch.drugId = :drugId', { drugId: query.drugId })
+      .andWhere('batch.unitsAvailable >= :minUnits', { minUnits })
+      .andWhere('batch.expiryDate >= :todayIso', { todayIso })
+      .andWhere('hospital.isActive = true');
+
+    if (excludeHospitalId) {
+      qb.andWhere('batch.hospitalId <> :excludeHospitalId', { excludeHospitalId });
+    }
+
+    const candidates = await qb.getMany();
+    const now = new Date();
+
+    const ranked: NetworkSearchResult[] = candidates.map((batch) => {
+      const enriched = this.toEnriched(batch, now);
+      const distanceKm = origin
+        ? haversineDistanceKm(origin.lat, origin.lng, batch.hospital.lat, batch.hospital.lng)
+        : null;
+      return {
+        ...enriched,
+        distanceKm,
+      };
+    });
+
+    ranked.sort((a, b) => {
+      if (a.distanceKm !== null && b.distanceKm !== null && a.distanceKm !== b.distanceKm) {
+        return a.distanceKm - b.distanceKm;
+      }
+      return a.daysUntilExpiry - b.daysUntilExpiry;
+    });
+
+    return { origin, results: ranked };
+  }
+
+  async findOne(id: string): Promise<EnrichedBatch> {
+    const batch = await this.batchRepository.findOne({
+      where: { id },
+      relations: { drug: true, hospital: true },
+    });
+    if (!batch) {
+      throw new NotFoundException(`Biologic batch ${id} not found`);
+    }
+    return this.toEnriched(batch);
+  }
+
+  async create(dto: CreateBatchDto, user: AuthenticatedUser): Promise<EnrichedBatch> {
+    const targetHospitalId = dto.hospitalId ?? user.hospitalId;
+    if (!targetHospitalId) {
+      throw new BadRequestException(
+        'hospitalId is required when creating a batch as NETWORK_ADMIN',
+      );
+    }
+    assertHospitalAccess(user, targetHospitalId, 'batch');
+
+    if (isIsoDateInPast(dto.expiryDate)) {
+      throw new BadRequestException('expiryDate cannot be in the past');
+    }
+
+    const [drug, hospital] = await Promise.all([
+      this.drugRepository.findOne({ where: { id: dto.drugId } }),
+      this.hospitalRepository.findOne({ where: { id: targetHospitalId } }),
+    ]);
+    if (!drug) {
+      throw new NotFoundException(`Drug ${dto.drugId} not found`);
+    }
+    if (!hospital) {
+      throw new NotFoundException(`Hospital ${targetHospitalId} not found`);
+    }
+
+    const lotNumber = dto.lotNumber.trim().toUpperCase();
+    const duplicate = await this.batchRepository.findOne({
+      where: { drugId: dto.drugId, lotNumber, hospitalId: targetHospitalId },
+    });
+    if (duplicate) {
+      throw new ConflictException(
+        `Lot ${lotNumber} already exists for this biologic at the selected hospital`,
+      );
+    }
+
+    const batch = this.batchRepository.create({
+      drugId: dto.drugId,
+      hospitalId: targetHospitalId,
+      lotNumber,
+      expiryDate: dto.expiryDate.slice(0, 10),
+      unitsAvailable: dto.unitsAvailable,
+      unitsReserved: 0,
+      storageBay: dto.storageBay?.trim() ?? null,
+    });
+    const saved = await this.batchRepository.save(batch);
+    return this.findOne(saved.id);
+  }
+
+  async update(id: string, dto: UpdateBatchDto, user: AuthenticatedUser): Promise<EnrichedBatch> {
+    const batch = await this.batchRepository.findOne({ where: { id } });
+    if (!batch) {
+      throw new NotFoundException(`Biologic batch ${id} not found`);
+    }
+    assertHospitalAccess(user, batch.hospitalId, 'batch');
+
+    if (dto.expiryDate !== undefined) {
+      if (isIsoDateInPast(dto.expiryDate)) {
+        throw new BadRequestException('expiryDate cannot be in the past');
+      }
+      batch.expiryDate = dto.expiryDate.slice(0, 10);
+    }
+
+    if (dto.lotNumber !== undefined) {
+      const nextLot = dto.lotNumber.trim().toUpperCase();
+      if (nextLot !== batch.lotNumber) {
+        const duplicate = await this.batchRepository.findOne({
+          where: { drugId: batch.drugId, lotNumber: nextLot, hospitalId: batch.hospitalId },
+        });
+        if (duplicate) {
+          throw new ConflictException(
+            `Lot ${nextLot} already exists for this biologic at this hospital`,
+          );
+        }
+        batch.lotNumber = nextLot;
+      }
+    }
+
+    if (dto.unitsAvailable !== undefined) batch.unitsAvailable = dto.unitsAvailable;
+    if (dto.storageBay !== undefined) batch.storageBay = dto.storageBay?.trim() ?? null;
+
+    await this.batchRepository.save(batch);
+    return this.findOne(batch.id);
+  }
+
+  async remove(id: string, user: AuthenticatedUser): Promise<{ deleted: true; id: string }> {
+    const batch = await this.batchRepository.findOne({ where: { id } });
+    if (!batch) {
+      throw new NotFoundException(`Biologic batch ${id} not found`);
+    }
+    assertHospitalAccess(user, batch.hospitalId, 'batch');
+
+    if (batch.unitsReserved > 0) {
+      throw new ConflictException(
+        `Cannot delete batch while ${batch.unitsReserved} unit(s) are reserved for an active loan`,
+      );
+    }
+
+    const linkedLoans = await this.loanRepository.count({ where: { sourceBatchId: id } });
+    if (linkedLoans > 0) {
+      throw new ConflictException(
+        `Cannot delete batch because ${linkedLoans} emergency loan record(s) reference this lot`,
+      );
+    }
+
+    await this.batchRepository.remove(batch);
+    return { deleted: true, id };
+  }
+}

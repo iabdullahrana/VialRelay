@@ -218,4 +218,108 @@ describe('VialRelay API (e2e — Health, Auth M3, Catalog M5)', () => {
       .expect(200);
     expect(deletedHospital.body.isActive).toBe(false);
   });
+
+  it('M6 Batches CRUD, scoping, DTO validation, and Haversine network-search', async () => {
+    const mayoLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'pharma.mayo@vialrelay.org', password: 'VialRelay@2026!' })
+      .expect(200);
+    const mayoToken = mayoLogin.body.accessToken as string;
+    const mayoHospitalId = mayoLogin.body.user.hospitalId as string;
+
+    const servicesLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'pharma.services@vialrelay.org', password: 'VialRelay@2026!' })
+      .expect(200);
+    const servicesToken = servicesLogin.body.accessToken as string;
+
+    const drugsRes = await request(app.getHttpServer())
+      .get('/api/v1/drugs')
+      .set('Authorization', `Bearer ${mayoToken}`)
+      .expect(200);
+    const antivenomId = drugsRes.body.data[0].id as string;
+
+    // Server-side list/filter/sort + computed expiryStatus
+    const listRes = await request(app.getHttpServer())
+      .get('/api/v1/batches?sort=expiry_asc&limit=10')
+      .set('Authorization', `Bearer ${mayoToken}`)
+      .expect(200);
+    expect(listRes.body.meta.total).toBeGreaterThanOrEqual(40);
+    expect(listRes.body.data[0].expiryStatus).toBeDefined();
+    expect(typeof listRes.body.data[0].daysUntilExpiry).toBe('number');
+
+    // Invalid DTO (negative units) -> 400
+    await request(app.getHttpServer())
+      .post('/api/v1/batches')
+      .set('Authorization', `Bearer ${mayoToken}`)
+      .send({
+        drugId: antivenomId,
+        lotNumber: 'BAD-NEG',
+        expiryDate: '2028-01-01',
+        unitsAvailable: -5,
+      })
+      .expect(400);
+
+    // Valid batch creation for Mayo
+    const lotNo = `E2E-LOT-${Date.now()}`;
+    const createdBatch = await request(app.getHttpServer())
+      .post('/api/v1/batches')
+      .set('Authorization', `Bearer ${mayoToken}`)
+      .send({
+        drugId: antivenomId,
+        lotNumber: lotNo,
+        expiryDate: '2028-06-15',
+        unitsAvailable: 12,
+        storageBay: 'COLD-E2E',
+      })
+      .expect(201);
+    const batchId = createdBatch.body.id as string;
+    expect(createdBatch.body.hospitalId).toBe(mayoHospitalId);
+
+    // Duplicate lot at same hospital -> 409 Conflict
+    await request(app.getHttpServer())
+      .post('/api/v1/batches')
+      .set('Authorization', `Bearer ${mayoToken}`)
+      .send({
+        drugId: antivenomId,
+        lotNumber: lotNo,
+        expiryDate: '2028-06-15',
+        unitsAvailable: 4,
+      })
+      .expect(409);
+
+    // Cross-hospital PATCH by Services pharmacist -> 403 Forbidden
+    await request(app.getHttpServer())
+      .patch(`/api/v1/batches/${batchId}`)
+      .set('Authorization', `Bearer ${servicesToken}`)
+      .send({ unitsAvailable: 1 })
+      .expect(403);
+
+    // Own-hospital PATCH -> 200
+    const updatedBatch = await request(app.getHttpServer())
+      .patch(`/api/v1/batches/${batchId}`)
+      .set('Authorization', `Bearer ${mayoToken}`)
+      .send({ unitsAvailable: 9 })
+      .expect(200);
+    expect(updatedBatch.body.unitsAvailable).toBe(9);
+
+    // Network-search excludes caller's hospital & returns ranked lenders with distanceKm
+    const searchRes = await request(app.getHttpServer())
+      .get(`/api/v1/batches/network-search?drugId=${antivenomId}&units=1`)
+      .set('Authorization', `Bearer ${servicesToken}`)
+      .expect(200);
+    expect(searchRes.body.results.length).toBeGreaterThanOrEqual(1);
+    expect(
+      searchRes.body.results.every(
+        (r: { hospitalId: string }) => r.hospitalId !== servicesLogin.body.user.hospitalId,
+      ),
+    ).toBe(true);
+    expect(typeof searchRes.body.results[0].distanceKm).toBe('number');
+
+    // Delete clean batch -> 200
+    await request(app.getHttpServer())
+      .delete(`/api/v1/batches/${batchId}`)
+      .set('Authorization', `Bearer ${mayoToken}`)
+      .expect(200);
+  });
 });
