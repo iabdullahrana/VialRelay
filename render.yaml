@@ -5,7 +5,7 @@ services:
     rootDir: server
     plan: free
     buildCommand: npm ci && npm run build
-    startCommand: npm run migration:run && node dist/main.js
+    startCommand: node ./node_modules/typeorm/cli.js -d ./dist/database/data-source.js migration:run && node ./dist/database/seeds/seed.js && node ./dist/main.js
     healthCheckPath: /api/v1/health
     envVars:
       - key: NODE_ENV
@@ -24,3 +24,5 @@ services:
         value: 7d
       - key: CLIENT_ORIGIN
         sync: false
+      - key: DB_SSL
+        value: 'true'
