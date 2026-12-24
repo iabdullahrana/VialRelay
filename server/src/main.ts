@@ -18,8 +18,14 @@ async function bootstrap() {
     }),
   );
   app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
+  const rawOrigin = configService.get<string>('CLIENT_ORIGIN', 'http://localhost:5173');
+  const allowedOrigins = rawOrigin
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
   app.enableCors({
-    origin: configService.get<string>('CLIENT_ORIGIN', 'http://localhost:5173'),
+    origin: allowedOrigins,
     credentials: true,
   });
 
