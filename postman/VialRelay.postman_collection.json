@@ -1,0 +1,583 @@
+{
+  "info": {
+    "name": "VialRelay API — CS-301L Verification Suite",
+    "description": "Automated end-to-end Postman suite (22 requests / 18+ core assertions) covering valid CRUD, DTO validation, missing/tampered tokens, forbidden role/tenant access, Haversine network search, the 5-stage emergency loan workflow, and admin chain-of-custody verification.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 — Public Impact Telemetry",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Returns aggregate non-PII metrics', () => {",
+              "  pm.expect(json.hospitalsConnected).to.be.at.least(6);",
+              "  pm.expect(json.biologicsTracked).to.be.at.least(8);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": { "method": "GET", "url": "{{baseUrl}}/public/impact" }
+    },
+    {
+      "name": "01 — Login Valid (NETWORK_ADMIN)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Returns accessToken without exposing passwordHash', () => {",
+              "  pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+              "  pm.expect(json.user.passwordHash).to.be.undefined;",
+              "  pm.expect(json.user.role).to.eql('NETWORK_ADMIN');",
+              "});",
+              "pm.environment.set('adminToken', json.accessToken);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"admin@vialrelay.org\",\"password\":\"VialRelay@2026!\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "02 — Login Valid (Mayo Pharmacist)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.expect(json.user.role).to.eql('PHARMACIST');",
+              "pm.environment.set('mayoToken', json.accessToken);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"pharma.mayo@vialrelay.org\",\"password\":\"VialRelay@2026!\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "03 — Login Valid (Services Pharmacist)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.environment.set('servicesToken', json.accessToken);",
+              "pm.environment.set('servicesHospitalId', json.user.hospitalId);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"pharma.services@vialrelay.org\",\"password\":\"VialRelay@2026!\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "04 — Login Invalid Password (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));",
+              "const json = pm.response.json();",
+              "pm.test('Standard error shape returned', () => {",
+              "  pm.expect(json.statusCode).to.eql(401);",
+              "  pm.expect(json.path).to.include('/auth/login');",
+              "  pm.expect(json.timestamp).to.be.a('string');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"admin@vialrelay.org\",\"password\":\"WrongPassword999!\"}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "05 — Missing Token on Protected Route (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" }
+    },
+    {
+      "name": "06 — Tampered/Invalid Token (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));",
+              "pm.expect(pm.response.json().message).to.include('Invalid access token');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer tampered.invalid.jwt" }],
+        "url": "{{baseUrl}}/auth/me"
+      }
+    },
+    {
+      "name": "07 — List Drugs Catalog",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.expect(json.data.length).to.be.at.least(8);",
+              "pm.environment.set('drugId', json.data[0].id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{mayoToken}}" }],
+        "url": "{{baseUrl}}/drugs"
+      }
+    },
+    {
+      "name": "08 — Create Biologic Batch Valid (201)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": ["pm.environment.set('batchLot', 'PM-LOT-' + Date.now());"],
+            "type": "text/javascript"
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "const json = pm.response.json();",
+              "pm.expect(json.unitsAvailable).to.eql(10);",
+              "pm.environment.set('batchId', json.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{mayoToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"drugId\":\"{{drugId}}\",\"lotNumber\":\"{{batchLot}}\",\"expiryDate\":\"2028-06-01\",\"unitsAvailable\":10,\"storageBay\":\"COLD-PM1\"}"
+        },
+        "url": "{{baseUrl}}/batches"
+      }
+    },
+    {
+      "name": "09 — Create Batch Invalid DTO (Negative Units → 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{mayoToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"drugId\":\"{{drugId}}\",\"lotNumber\":\"BAD-NEG\",\"expiryDate\":\"2028-06-01\",\"unitsAvailable\":-4}"
+        },
+        "url": "{{baseUrl}}/batches"
+      }
+    },
+    {
+      "name": "10 — Duplicate Lot Conflict (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));"],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{mayoToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"drugId\":\"{{drugId}}\",\"lotNumber\":\"{{batchLot}}\",\"expiryDate\":\"2028-06-01\",\"unitsAvailable\":2}"
+        },
+        "url": "{{baseUrl}}/batches"
+      }
+    },
+    {
+      "name": "11 — Update Own Hospital Batch (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().unitsAvailable).to.eql(8);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{mayoToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"unitsAvailable\":8}" },
+        "url": "{{baseUrl}}/batches/{{batchId}}"
+      }
+    },
+    {
+      "name": "12 — Cross-Hospital Edit Blocked (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));"],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{servicesToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"unitsAvailable\":1}" },
+        "url": "{{baseUrl}}/batches/{{batchId}}"
+      }
+    },
+    {
+      "name": "13 — Pharmacist Blocked from Audit Logs (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status is 403 Forbidden', () => pm.response.to.have.status(403));"],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{mayoToken}}" }],
+        "url": "{{baseUrl}}/audit-logs"
+      }
+    },
+    {
+      "name": "14 — Admin Create Hospital (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "pm.environment.set('tempHospitalId', pm.response.json().id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Newman Temp Hospital\",\"licenseNo\":\"PM-TMP-{{$timestamp}}\",\"city\":\"Karachi\",\"address\":\"Clifton\",\"lat\":24.81,\"lng\":67.03,\"phone\":\"+92-21-0000001\"}"
+        },
+        "url": "{{baseUrl}}/hospitals"
+      }
+    },
+    {
+      "name": "15 — Admin Deactivate Hospital (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().isActive).to.eql(false);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/hospitals/{{tempHospitalId}}"
+      }
+    },
+    {
+      "name": "16 — Haversine Network Search",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.expect(json.results.length).to.be.at.least(1);",
+              "pm.expect(json.results[0].hospitalId).to.not.eql(pm.environment.get('servicesHospitalId'));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{servicesToken}}" }],
+        "url": "{{baseUrl}}/batches/network-search?drugId={{drugId}}&units=1"
+      }
+    },
+    {
+      "name": "17 — E2E Loan: Over-Request Rejected (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));"],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{servicesToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceBatchId\":\"{{batchId}}\",\"units\":999,\"urgency\":\"CRITICAL\"}"
+        },
+        "url": "{{baseUrl}}/loans"
+      }
+    },
+    {
+      "name": "18 — E2E Loan Step 1: Request (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "const json = pm.response.json();",
+              "pm.expect(json.status).to.eql('REQUESTED');",
+              "pm.environment.set('loanId', json.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{servicesToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"sourceBatchId\":\"{{batchId}}\",\"units\":4,\"urgency\":\"CRITICAL\",\"clinicalNote\":\"Newman E2E test\"}"
+        },
+        "url": "{{baseUrl}}/loans"
+      }
+    },
+    {
+      "name": "19 — E2E Loan Step 2: Accept & Reserve (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().status).to.eql('ACCEPTED');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Authorization", "value": "Bearer {{mayoToken}}" }],
+        "url": "{{baseUrl}}/loans/{{loanId}}/accept"
+      }
+    },
+    {
+      "name": "20 — E2E Loan Step 3: Dispatch (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().status).to.eql('IN_TRANSIT');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Authorization", "value": "Bearer {{mayoToken}}" }],
+        "url": "{{baseUrl}}/loans/{{loanId}}/dispatch"
+      }
+    },
+    {
+      "name": "21 — E2E Loan Step 4: Receive (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().status).to.eql('OUTSTANDING');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Authorization", "value": "Bearer {{servicesToken}}" }],
+        "url": "{{baseUrl}}/loans/{{loanId}}/receive"
+      }
+    },
+    {
+      "name": "22 — E2E Loan Step 5: Settle Replacement Lot (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+              "pm.expect(pm.response.json().status).to.eql('SETTLED');"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{servicesToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"replacementLot\":\"PM-REPL-{{$timestamp}}\",\"replacementExpiry\":\"2029-09-01\",\"unitsReturned\":4,\"notes\":\"Newman settlement check\"}"
+        },
+        "url": "{{baseUrl}}/loans/{{loanId}}/settle"
+      }
+    },
+    {
+      "name": "23 — Admin Chain-of-Custody Audit Check (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "const actions = pm.response.json().map(e => e.action);",
+              "pm.test('All 5 lifecycle events logged in exact order', () => {",
+              "  pm.expect(actions).to.eql([",
+              "    'LOAN_REQUESTED',",
+              "    'LOAN_ACCEPTED',",
+              "    'LOAN_DISPATCHED',",
+              "    'LOAN_RECEIVED',",
+              "    'LOAN_SETTLED'",
+              "  ]);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/audit-logs/entity/EmergencyLoan/{{loanId}}"
+      }
+    }
+  ]
+}
