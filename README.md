@@ -60,14 +60,23 @@ npm run dev
 
 ## Workspace Scripts
 
-| Command                     | Description                                                    |
-| :-------------------------- | :------------------------------------------------------------- |
-| `npm run dev`               | Run `server` (watch mode) and `client` (Vite HMR) concurrently |
-| `npm run lint`              | Run ESLint across `server` and `client`                        |
-| `npm test`                  | Run NestJS Jest unit tests                                     |
-| `npm run build`             | Build production bundles for `server` and `client`             |
-| `npm run format`            | Format codebase with shared Prettier config                    |
-| `npm run db:up` / `db:down` | Start or stop Docker PostgreSQL + pgAdmin containers           |
+| Command                     | Description                                                               |
+| :-------------------------- | :------------------------------------------------------------------------ |
+| `npm run dev`               | Run `server` (watch mode) and `client` (Vite HMR) concurrently            |
+| `npm run lint`              | Run ESLint across `server` and `client`                                   |
+| `npm test`                  | Run NestJS Jest unit tests                                                |
+| `npm run build`             | Build production bundles for `server` and `client`                        |
+| `npm run format`            | Format codebase with shared Prettier config                               |
+| `npm run db:up` / `db:down` | Start or stop Docker PostgreSQL + pgAdmin containers                      |
+| `npm run migration:run`     | Run pending TypeORM PostgreSQL migrations (`synchronize: false`)          |
+| `npm run migration:revert`  | Revert the latest PostgreSQL migration                                    |
+| `npm run seed`              | Idempotently seed 6 hospitals, 8 drugs, 40 batches, 12 loans & demo users |
+
+---
+
+## Database Schema & Demo Credentials
+
+See [docs/ERD.md](./docs/ERD.md) for the 7-entity Mermaid ERD, PostgreSQL `CHECK` / `UNIQUE` constraints, and demo accounts (`admin@vialrelay.org` and 6 hospital pharmacists).
 
 ---
 
