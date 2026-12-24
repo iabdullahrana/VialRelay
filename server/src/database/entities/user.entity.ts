@@ -1,3 +1,4 @@
+import { Exclude } from 'class-transformer';
 import {
   Check,
   Column,
@@ -29,9 +30,11 @@ export class User {
   @Column({ name: 'email', type: 'varchar', length: 160 })
   email!: string;
 
+  @Exclude()
   @Column({ name: 'password_hash', type: 'varchar', length: 255, select: false })
   passwordHash!: string;
 
+  @Exclude()
   @Column({
     name: 'refresh_token_hash',
     type: 'varchar',
