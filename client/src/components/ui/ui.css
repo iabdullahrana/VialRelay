@@ -1,0 +1,247 @@
+/* Status stamps */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.stamp-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.stamp-cobalt {
+  color: var(--cobalt);
+  border-color: var(--cobalt);
+  background: var(--cobalt-tint);
+}
+
+.stamp-vermilion {
+  color: var(--vermilion);
+  border-color: var(--vermilion);
+  background: var(--vermilion-tint);
+}
+
+.stamp-sage {
+  color: var(--sage);
+  border-color: var(--sage);
+  background: var(--sage-tint);
+}
+
+.stamp-amber {
+  color: var(--amber);
+  border-color: var(--amber);
+  background: var(--amber-tint);
+}
+
+.stamp-neutral {
+  color: var(--graphite);
+  border-color: var(--hairline-strong);
+  background: transparent;
+}
+
+/* Expiry Ribbon — drains over time, vermilion in final 14 days */
+.expiry-ribbon {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 112px;
+}
+
+.expiry-ribbon-meta {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.expiry-ribbon-track {
+  width: 100%;
+  height: 3px;
+  background: var(--hairline);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.expiry-ribbon-fill {
+  height: 100%;
+  transition: width 260ms var(--ease-out);
+}
+
+.expiry-fill-OK {
+  background: var(--sage);
+}
+
+.expiry-fill-WARNING {
+  background: var(--amber);
+}
+
+.expiry-fill-CRITICAL,
+.expiry-fill-EXPIRED {
+  background: var(--vermilion);
+}
+
+.expiry-text-CRITICAL,
+.expiry-text-EXPIRED {
+  color: var(--vermilion);
+}
+
+.expiry-text-WARNING {
+  color: var(--amber);
+}
+
+.expiry-text-OK {
+  color: var(--graphite);
+}
+
+/* Barcode */
+.vr-barcode {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vr-barcode-caption {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--graphite);
+}
+
+/* State views */
+.state-panel {
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  padding: 40px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.state-title {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 400;
+  margin: 0;
+}
+
+.state-desc {
+  color: var(--graphite);
+  font-size: 13.5px;
+  margin: 0;
+  max-width: 480px;
+}
+
+.skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 0;
+}
+
+.skeleton-row {
+  display: grid;
+  grid-template-columns: 2fr 1.2fr 1fr 1fr;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* Pagination */
+.pagination-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pagination-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--graphite);
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Toast notifications */
+.toast-stack {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+  width: calc(100vw - 40px);
+}
+
+.toast-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--paper-elevated);
+  border: 1px solid var(--hairline-strong);
+  border-left-width: 3px;
+  border-radius: var(--radius-xs);
+}
+
+.toast-sage {
+  border-left-color: var(--sage);
+}
+
+.toast-vermilion {
+  border-left-color: var(--vermilion);
+}
+
+.toast-cobalt {
+  border-left-color: var(--cobalt);
+}
+
+.toast-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toast-title {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.toast-message {
+  font-size: 13px;
+  color: var(--graphite);
+}
+
+.toast-close {
+  border: none;
+  background: transparent;
+  color: var(--graphite);
+  cursor: pointer;
+  padding: 2px;
+}

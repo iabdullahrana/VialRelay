@@ -1,76 +1,124 @@
 # VialRelay
 
 > **Inter-Hospital Emergency Biologic Borrowing & IOU Clearinghouse**  
-> CS-301L Semester Project · React (Vite) · NestJS · PostgreSQL + TypeORM · GitHub Actions · Postman
+> CS-301L Full-Stack Semester Project · React (Vite) · NestJS · PostgreSQL + TypeORM · GitHub Actions · Postman/Newman
 
-VialRelay replaces paper binders and emergency WhatsApp chats used by hospital pharmacies to borrow near-expiry, high-cost emergency biologics (antivenom, rabies immunoglobulin, antitoxins) with a lot-tracked unit-loan workflow and server-side chain-of-custody audit ledger.
+VialRelay replaces paper binders and frantic WhatsApp threads used by hospital ER pharmacies to borrow near-expiry, high-cost emergency biologics (snakebite antivenom, rabies immunoglobulin, botulinum antitoxin) with a lot-tracked unit-loan clearinghouse and tamper-evident chain-of-custody audit ledger.
 
 ---
 
-## Repository Structure
+## Requirement Coverage Summary (All 12 Modules Complete)
 
-| Path                 | Responsibility                                                            |
-| :------------------- | :------------------------------------------------------------------------ |
-| `client/`            | React + Vite frontend (`Apothecary Ledger` design system)                 |
-| `server/`            | NestJS REST API, Joi-validated configuration & TypeORM PostgreSQL layer   |
-| `docs/`              | Architecture diagrams, ERD, engineering standards & project documentation |
-| `postman/`           | Automated Postman test collection & Newman local/CI environments          |
-| `.github/`           | GitHub Actions CI (`ci.yml`), PR & module issue templates                 |
-| `docker-compose.yml` | Local PostgreSQL 16 (`:5433`) + pgAdmin 4 (`:5050`)                       |
+| CS-301L Requirement         | Minimum        | VialRelay Delivery                                                                                                                                                                                                |
+| :-------------------------- | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend screens / routes   | ≥ 5            | **13 live routes** (`/`, `/login`, `/dashboard`, `/network`, `/inventory`, `/inventory/new`, `/inventory/:id`, `/inventory/:id/edit`, `/loans`, `/loans/:id`, `/admin/audit`, `/admin/hospitals`, `/admin/users`) |
+| React features              | Hook + Context | **4 custom hooks** (`useApi`, `useDebounce`, `usePaginatedQuery`, `useExpiryCountdown`), **3 contexts** (`AuthContext`, `ThemeContext`, `ToastContext`), RHF + Zod forms                                          |
+| NestJS business modules     | ≥ 3            | **6+ modules** (`Auth`, `Hospitals`, `Users`, `Drugs`, `Batches`, `Loans`, `Audit`, `Dashboard`)                                                                                                                  |
+| REST API endpoints          | ≥ 8            | **30+ endpoints** with consistent error contract & TypeORM error translation                                                                                                                                      |
+| Related PostgreSQL entities | ≥ 4            | **7 entities** with `UNIQUE`, `CHECK`, `FK`, and composite indexes ([docs/ERD.md](./docs/ERD.md))                                                                                                                 |
+| Full CRUD entities          | ≥ 2            | **3+ entities** (Hospitals, BiologicBatches, Drugs, Users)                                                                                                                                                        |
+| Multi-entity workflow       | ≥ 1            | Atomic 5-stage emergency loan workflow with **`pessimistic_write` row locking**                                                                                                                                   |
+| Roles & security            | ≥ 2 roles      | `NETWORK_ADMIN` & `PHARMACIST` enforced by global `JwtAuthGuard`, `RolesGuard`, `HospitalScopeGuard`, `bcrypt` cost 12, `HttpOnly` refresh rotation, login throttling                                             |
+| Activity audit trail        | 1 workflow     | Transactional append-only `AuditLog` for **both** loan lifecycle & batch C/U/D with recursive secret sanitizer                                                                                                    |
+| Automated API tests         | ≥ 10           | **24-request Postman collection** executed via **Newman in GitHub Actions CI** + **37 unit tests** + **live Postgres E2E concurrency race test**                                                                  |
+
+---
+
+## Architecture
+
+```text
+[ React 19 + Vite ("Apothecary Ledger") ]
+   ├── AuthContext (in-memory JWT + HttpOnly refresh single-flight interceptor)
+   ├── ThemeContext (Day Shift / Night Shift)
+   └── Command Palette (Ctrl+K) · Perforated IOU Ticket · Grayscale Topology Map
+            │ HTTPS / REST (/api/v1)
+            ▼
+[ NestJS 12 API Server ]
+   ├── Global: JwtAuthGuard → RolesGuard → ValidationPipe → HttpExceptionFilter
+   ├── Modules: Auth · Hospitals · Users · Drugs · Batches · Loans · Audit · Dashboard
+   └── Transactional AuditWriterService + Pessimistic Row Locking
+            │ TypeORM 1.1 (synchronize: false, migrations only)
+            ▼
+[ PostgreSQL 16+ ]  (7 tables, strict CHECK/UNIQUE/FK constraints)
+```
 
 ---
 
 ## Quick Start (< 5 Minutes)
 
-### 1. Prerequisites
-
-- **Node.js** `>= 20.x` and **npm** `>= 10.x`
-- **Docker Desktop** (for containerized PostgreSQL 16 + pgAdmin) _or_ local **PostgreSQL 16+**
-
-### 2. Install Dependencies
+### 1. Install Dependencies
 
 ```bash
 npm run install:all
 ```
 
-### 3. Configure Environment Variables
+### 2. Configure Environment Variables
 
-Copy the committed `.env.example` templates (never commit `.env` files):
-
-```bash
-# Windows PowerShell
+```powershell
 Copy-Item .env.example .env
 Copy-Item server/.env.example server/.env
 Copy-Item client/.env.example client/.env
 ```
 
-> **Note:** `docker-compose.yml` maps PostgreSQL to host port `5433` by default so it coexists cleanly if you already run native PostgreSQL on `5432`. Adjust `DATABASE_URL` in `server/.env` to `:5433` (Docker) or `:5432` (native local Postgres).
+> Adjust `DATABASE_URL` in `server/.env` to port `5433` (Docker Compose) or `5432` (native local PostgreSQL).
 
-### 4. Start PostgreSQL & Applications
+### 3. Start Database, Run Migrations & Seed
 
 ```bash
-# Start Docker Postgres + pgAdmin (skip if using native local PostgreSQL)
-npm run db:up
+npm run db:up          # Start PostgreSQL 16 + pgAdmin (optional if using native Postgres)
+npm run migration:run  # Apply versioned TypeORM migrations
+npm run seed           # Idempotent seed: 6 hospitals, 8 drugs, 40 batches, 12 loans, 7 users
+```
 
-# Launch NestJS API (http://localhost:4000/api/v1/health) + Vite Client (http://localhost:5173)
+### 4. Launch Both Apps
+
+```bash
 npm run dev
+```
+
+- Frontend: `http://localhost:5173`
+- Backend API: `http://localhost:4000/api/v1/health`
+
+---
+
+## Demo Accounts (Seeded)
+
+| Role            | Hospital                               | Email                             | Password          |
+| :-------------- | :------------------------------------- | :-------------------------------- | :---------------- |
+| `NETWORK_ADMIN` | Regional Health Authority (All)        | `admin@vialrelay.org`             | `VialRelay@2026!` |
+| `PHARMACIST`    | Mayo Teaching Hospital, Lahore         | `pharma.mayo@vialrelay.org`       | `VialRelay@2026!` |
+| `PHARMACIST`    | Services Institute Medical Ctr, Lahore | `pharma.services@vialrelay.org`   | `VialRelay@2026!` |
+| `PHARMACIST`    | PIMS Tertiary Care Center, Islamabad   | `pharma.pims@vialrelay.org`       | `VialRelay@2026!` |
+| `PHARMACIST`    | Holy Family Hospital, Rawalpindi       | `pharma.holyfamily@vialrelay.org` | `VialRelay@2026!` |
+| `PHARMACIST`    | Allied Teaching Hospital, Faisalabad   | `pharma.allied@vialrelay.org`     | `VialRelay@2026!` |
+| `PHARMACIST`    | Nishtar Medical Hospital, Multan       | `pharma.nishtar@vialrelay.org`    | `VialRelay@2026!` |
+
+---
+
+## Verification & Testing
+
+```bash
+npm run lint        # Oxlint type-aware (server) + ESLint (client)
+npm test            # 37 Vitest unit tests (12 suites)
+npm run build       # NestJS + Vite production builds
+
+# Run the 24-request Postman collection via Newman (with API running)
+npx newman run postman/VialRelay.postman_collection.json -e postman/VialRelay.local.postman_environment.json
 ```
 
 ---
 
-## Workspace Scripts
+## Deployment Blueprints
 
-| Command                     | Description                                                    |
-| :-------------------------- | :------------------------------------------------------------- |
-| `npm run dev`               | Run `server` (watch mode) and `client` (Vite HMR) concurrently |
-| `npm run lint`              | Run ESLint across `server` and `client`                        |
-| `npm test`                  | Run NestJS Jest unit tests                                     |
-| `npm run build`             | Build production bundles for `server` and `client`             |
-| `npm run format`            | Format codebase with shared Prettier config                    |
-| `npm run db:up` / `db:down` | Start or stop Docker PostgreSQL + pgAdmin containers           |
+- **Frontend (Vercel):** import `client/` (`client/vercel.json` handles SPA routing) and set `VITE_API_BASE_URL`.
+- **Backend (Render):** connect repo using `render.yaml` and attach a managed **Neon PostgreSQL** `DATABASE_URL` plus `CLIENT_ORIGIN`.
 
 ---
 
-## Engineering Standards
+## Documentation Index
 
-See [docs/ENGINEERING_STANDARDS.md](./docs/ENGINEERING_STANDARDS.md) for our branching workflow (`main` ← `dev` ← `feat/*`), Conventional Commits rules, and GitHub Projects Agile board conventions.
+- [docs/ERD.md](./docs/ERD.md) — 7-entity Mermaid ERD, constraints dictionary & seed data
+- [docs/ENGINEERING_STANDARDS.md](./docs/ENGINEERING_STANDARDS.md) — Git flow, Conventional Commits & Agile board
+- [docs/VIVA_GUIDE.md](./docs/VIVA_GUIDE.md) — 5-minute CS-301L live demonstration script
+- [docs/PROJECT_REPORT_OUTLINE.md](./docs/PROJECT_REPORT_OUTLINE.md) — 5–8 page submission report outline
+- [postman/VialRelay.postman_collection.json](./postman/VialRelay.postman_collection.json) — 24 automated API requests
