@@ -8,7 +8,9 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import {
   type AuthenticatedUser,
   CurrentUser,
@@ -20,6 +22,10 @@ import { NetworkSearchDto, QueryBatchesDto } from './dto/query-batches.dto.js';
 @Controller('batches')
 export class BatchesController {
   constructor(private readonly batchesService: BatchesService) {}
+
+  private extractIp(req: Request): string | null {
+    return req.ip ?? req.socket?.remoteAddress ?? null;
+  }
 
   @Get()
   findAll(@Query() query: QueryBatchesDto) {
@@ -38,8 +44,8 @@ export class BatchesController {
   }
 
   @Post()
-  create(@Body() dto: CreateBatchDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.batchesService.create(dto, user);
+  create(@Body() dto: CreateBatchDto, @CurrentUser() user: AuthenticatedUser, @Req() req: Request) {
+    return this.batchesService.create(dto, user, this.extractIp(req));
   }
 
   @Patch(':id')
@@ -47,12 +53,17 @@ export class BatchesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateBatchDto,
     @CurrentUser() user: AuthenticatedUser,
+    @Req() req: Request,
   ) {
-    return this.batchesService.update(id, dto, user);
+    return this.batchesService.update(id, dto, user, this.extractIp(req));
   }
 
   @Delete(':id')
-  remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.batchesService.remove(id, user);
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: Request,
+  ) {
+    return this.batchesService.remove(id, user, this.extractIp(req));
   }
 }

@@ -5,7 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { AuditWriterService } from '../audit/audit-writer.service.js';
 import type { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import type { PaginatedResponse } from '../common/dto/pagination-query.dto.js';
 import { assertHospitalAccess } from '../common/guards/hospital-scope.guard.js';
@@ -47,14 +48,12 @@ export interface NetworkSearchResult extends EnrichedBatch {
 @Injectable()
 export class BatchesService {
   constructor(
+    private readonly dataSource: DataSource,
     @InjectRepository(BiologicBatch)
     private readonly batchRepository: Repository<BiologicBatch>,
-    @InjectRepository(Drug)
-    private readonly drugRepository: Repository<Drug>,
     @InjectRepository(Hospital)
     private readonly hospitalRepository: Repository<Hospital>,
-    @InjectRepository(EmergencyLoan)
-    private readonly loanRepository: Repository<EmergencyLoan>,
+    private readonly auditWriter: AuditWriterService,
   ) {}
 
   private toEnriched(batch: BiologicBatch, now: Date = new Date()): EnrichedBatch {
@@ -214,7 +213,11 @@ export class BatchesService {
     return this.toEnriched(batch);
   }
 
-  async create(dto: CreateBatchDto, user: AuthenticatedUser): Promise<EnrichedBatch> {
+  async create(
+    dto: CreateBatchDto,
+    user: AuthenticatedUser,
+    ip?: string | null,
+  ): Promise<EnrichedBatch> {
     const targetHospitalId = dto.hospitalId ?? user.hospitalId;
     if (!targetHospitalId) {
       throw new BadRequestException(
@@ -227,97 +230,174 @@ export class BatchesService {
       throw new BadRequestException('expiryDate cannot be in the past');
     }
 
-    const [drug, hospital] = await Promise.all([
-      this.drugRepository.findOne({ where: { id: dto.drugId } }),
-      this.hospitalRepository.findOne({ where: { id: targetHospitalId } }),
-    ]);
-    if (!drug) {
-      throw new NotFoundException(`Drug ${dto.drugId} not found`);
-    }
-    if (!hospital) {
-      throw new NotFoundException(`Hospital ${targetHospitalId} not found`);
-    }
+    const savedId = await this.dataSource.transaction(async (manager) => {
+      const [drug, hospital] = await Promise.all([
+        manager.findOne(Drug, { where: { id: dto.drugId } }),
+        manager.findOne(Hospital, { where: { id: targetHospitalId } }),
+      ]);
+      if (!drug) {
+        throw new NotFoundException(`Drug ${dto.drugId} not found`);
+      }
+      if (!hospital) {
+        throw new NotFoundException(`Hospital ${targetHospitalId} not found`);
+      }
 
-    const lotNumber = dto.lotNumber.trim().toUpperCase();
-    const duplicate = await this.batchRepository.findOne({
-      where: { drugId: dto.drugId, lotNumber, hospitalId: targetHospitalId },
-    });
-    if (duplicate) {
-      throw new ConflictException(
-        `Lot ${lotNumber} already exists for this biologic at the selected hospital`,
-      );
-    }
+      const lotNumber = dto.lotNumber.trim().toUpperCase();
+      const duplicate = await manager.findOne(BiologicBatch, {
+        where: { drugId: dto.drugId, lotNumber, hospitalId: targetHospitalId },
+      });
+      if (duplicate) {
+        throw new ConflictException(
+          `Lot ${lotNumber} already exists for this biologic at the selected hospital`,
+        );
+      }
 
-    const batch = this.batchRepository.create({
-      drugId: dto.drugId,
-      hospitalId: targetHospitalId,
-      lotNumber,
-      expiryDate: dto.expiryDate.slice(0, 10),
-      unitsAvailable: dto.unitsAvailable,
-      unitsReserved: 0,
-      storageBay: dto.storageBay?.trim() ?? null,
+      const batch = manager.create(BiologicBatch, {
+        drugId: dto.drugId,
+        hospitalId: targetHospitalId,
+        lotNumber,
+        expiryDate: dto.expiryDate.slice(0, 10),
+        unitsAvailable: dto.unitsAvailable,
+        unitsReserved: 0,
+        storageBay: dto.storageBay?.trim() ?? null,
+      });
+      const saved = await manager.save(BiologicBatch, batch);
+
+      await this.auditWriter.record(manager, {
+        actor: user,
+        action: 'BATCH_CREATED',
+        entityType: 'BiologicBatch',
+        entityId: saved.id,
+        metadata: {
+          after: {
+            lotNumber: saved.lotNumber,
+            drugCode: drug.code,
+            expiryDate: saved.expiryDate,
+            unitsAvailable: saved.unitsAvailable,
+            storageBay: saved.storageBay,
+          },
+        },
+        ip,
+      });
+
+      return saved.id;
     });
-    const saved = await this.batchRepository.save(batch);
-    return this.findOne(saved.id);
+
+    return this.findOne(savedId);
   }
 
-  async update(id: string, dto: UpdateBatchDto, user: AuthenticatedUser): Promise<EnrichedBatch> {
-    const batch = await this.batchRepository.findOne({ where: { id } });
-    if (!batch) {
-      throw new NotFoundException(`Biologic batch ${id} not found`);
-    }
-    assertHospitalAccess(user, batch.hospitalId, 'batch');
-
-    if (dto.expiryDate !== undefined) {
-      if (isIsoDateInPast(dto.expiryDate)) {
-        throw new BadRequestException('expiryDate cannot be in the past');
+  async update(
+    id: string,
+    dto: UpdateBatchDto,
+    user: AuthenticatedUser,
+    ip?: string | null,
+  ): Promise<EnrichedBatch> {
+    await this.dataSource.transaction(async (manager) => {
+      const batch = await manager.findOne(BiologicBatch, { where: { id } });
+      if (!batch) {
+        throw new NotFoundException(`Biologic batch ${id} not found`);
       }
-      batch.expiryDate = dto.expiryDate.slice(0, 10);
-    }
+      assertHospitalAccess(user, batch.hospitalId, 'batch');
 
-    if (dto.lotNumber !== undefined) {
-      const nextLot = dto.lotNumber.trim().toUpperCase();
-      if (nextLot !== batch.lotNumber) {
-        const duplicate = await this.batchRepository.findOne({
-          where: { drugId: batch.drugId, lotNumber: nextLot, hospitalId: batch.hospitalId },
-        });
-        if (duplicate) {
-          throw new ConflictException(
-            `Lot ${nextLot} already exists for this biologic at this hospital`,
-          );
+      const before = {
+        lotNumber: batch.lotNumber,
+        expiryDate: batch.expiryDate,
+        unitsAvailable: batch.unitsAvailable,
+        storageBay: batch.storageBay,
+      };
+
+      if (dto.expiryDate !== undefined) {
+        if (isIsoDateInPast(dto.expiryDate)) {
+          throw new BadRequestException('expiryDate cannot be in the past');
         }
-        batch.lotNumber = nextLot;
+        batch.expiryDate = dto.expiryDate.slice(0, 10);
       }
-    }
 
-    if (dto.unitsAvailable !== undefined) batch.unitsAvailable = dto.unitsAvailable;
-    if (dto.storageBay !== undefined) batch.storageBay = dto.storageBay?.trim() ?? null;
+      if (dto.lotNumber !== undefined) {
+        const nextLot = dto.lotNumber.trim().toUpperCase();
+        if (nextLot !== batch.lotNumber) {
+          const duplicate = await manager.findOne(BiologicBatch, {
+            where: { drugId: batch.drugId, lotNumber: nextLot, hospitalId: batch.hospitalId },
+          });
+          if (duplicate) {
+            throw new ConflictException(
+              `Lot ${nextLot} already exists for this biologic at this hospital`,
+            );
+          }
+          batch.lotNumber = nextLot;
+        }
+      }
 
-    await this.batchRepository.save(batch);
-    return this.findOne(batch.id);
+      if (dto.unitsAvailable !== undefined) batch.unitsAvailable = dto.unitsAvailable;
+      if (dto.storageBay !== undefined) batch.storageBay = dto.storageBay?.trim() ?? null;
+
+      await manager.save(BiologicBatch, batch);
+
+      await this.auditWriter.record(manager, {
+        actor: user,
+        action: 'BATCH_UPDATED',
+        entityType: 'BiologicBatch',
+        entityId: batch.id,
+        metadata: {
+          before,
+          after: {
+            lotNumber: batch.lotNumber,
+            expiryDate: batch.expiryDate,
+            unitsAvailable: batch.unitsAvailable,
+            storageBay: batch.storageBay,
+          },
+        },
+        ip,
+      });
+    });
+
+    return this.findOne(id);
   }
 
-  async remove(id: string, user: AuthenticatedUser): Promise<{ deleted: true; id: string }> {
-    const batch = await this.batchRepository.findOne({ where: { id } });
-    if (!batch) {
-      throw new NotFoundException(`Biologic batch ${id} not found`);
-    }
-    assertHospitalAccess(user, batch.hospitalId, 'batch');
+  async remove(
+    id: string,
+    user: AuthenticatedUser,
+    ip?: string | null,
+  ): Promise<{ deleted: true; id: string }> {
+    await this.dataSource.transaction(async (manager) => {
+      const batch = await manager.findOne(BiologicBatch, { where: { id } });
+      if (!batch) {
+        throw new NotFoundException(`Biologic batch ${id} not found`);
+      }
+      assertHospitalAccess(user, batch.hospitalId, 'batch');
 
-    if (batch.unitsReserved > 0) {
-      throw new ConflictException(
-        `Cannot delete batch while ${batch.unitsReserved} unit(s) are reserved for an active loan`,
-      );
-    }
+      if (batch.unitsReserved > 0) {
+        throw new ConflictException(
+          `Cannot delete batch while ${batch.unitsReserved} unit(s) are reserved for an active loan`,
+        );
+      }
 
-    const linkedLoans = await this.loanRepository.count({ where: { sourceBatchId: id } });
-    if (linkedLoans > 0) {
-      throw new ConflictException(
-        `Cannot delete batch because ${linkedLoans} emergency loan record(s) reference this lot`,
-      );
-    }
+      const linkedLoans = await manager.count(EmergencyLoan, { where: { sourceBatchId: id } });
+      if (linkedLoans > 0) {
+        throw new ConflictException(
+          `Cannot delete batch because ${linkedLoans} emergency loan record(s) reference this lot`,
+        );
+      }
 
-    await this.batchRepository.remove(batch);
+      const before = {
+        lotNumber: batch.lotNumber,
+        expiryDate: batch.expiryDate,
+        unitsAvailable: batch.unitsAvailable,
+        storageBay: batch.storageBay,
+      };
+
+      await manager.remove(BiologicBatch, batch);
+
+      await this.auditWriter.record(manager, {
+        actor: user,
+        action: 'BATCH_DELETED',
+        entityType: 'BiologicBatch',
+        entityId: id,
+        metadata: { before },
+        ip,
+      });
+    });
+
     return { deleted: true, id };
   }
 }

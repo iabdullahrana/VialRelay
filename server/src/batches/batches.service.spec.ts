@@ -1,14 +1,21 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
-import type { Repository } from 'typeorm';
+import type { DataSource, EntityManager, Repository } from 'typeorm';
+import type { AuditWriterService } from '../audit/audit-writer.service.js';
 import type { AuthenticatedUser } from '../common/decorators/current-user.decorator.js';
 import type { BiologicBatch } from '../database/entities/biologic-batch.entity.js';
-import type { Drug } from '../database/entities/drug.entity.js';
-import type { EmergencyLoan } from '../database/entities/emergency-loan.entity.js';
 import type { Hospital } from '../database/entities/hospital.entity.js';
 import { UserRole } from '../database/enums/domain.enums.js';
 import { BatchesService } from './batches.service.js';
 
-describe('BatchesService (Module M6)', () => {
+function createMockDataSource(manager: Partial<EntityManager>): DataSource {
+  return {
+    transaction: vi.fn(async (cb: (m: EntityManager) => Promise<unknown>) =>
+      cb(manager as EntityManager),
+    ),
+  } as unknown as DataSource;
+}
+
+describe('BatchesService (Module M6 + M8 Audit)', () => {
   const mayoPharma: AuthenticatedUser = {
     id: 'user-mayo',
     email: 'pharma.mayo@vialrelay.org',
@@ -18,8 +25,10 @@ describe('BatchesService (Module M6)', () => {
     isActive: true,
   };
 
+  const noopAuditWriter = { record: vi.fn() } as unknown as AuditWriterService;
+
   it('rejects cross-hospital batch updates by a pharmacist (403 Forbidden)', async () => {
-    const batchRepo = {
+    const dataSource = createMockDataSource({
       findOne: vi.fn().mockResolvedValue({
         id: 'batch-1',
         hospitalId: 'hosp-services',
@@ -29,12 +38,12 @@ describe('BatchesService (Module M6)', () => {
         unitsAvailable: 5,
         unitsReserved: 0,
       }),
-    } as unknown as Repository<BiologicBatch>;
+    });
     const service = new BatchesService(
-      batchRepo,
-      {} as Repository<Drug>,
+      dataSource,
+      {} as Repository<BiologicBatch>,
       {} as Repository<Hospital>,
-      {} as Repository<EmergencyLoan>,
+      noopAuditWriter,
     );
 
     await expect(service.update('batch-1', { unitsAvailable: 99 }, mayoPharma)).rejects.toThrow(
@@ -44,19 +53,20 @@ describe('BatchesService (Module M6)', () => {
 
   it('rejects deleting a batch with reserved units (409 Conflict)', async () => {
     const removeMock = vi.fn();
-    const batchRepo = {
+    const dataSource = createMockDataSource({
       findOne: vi.fn().mockResolvedValue({
         id: 'batch-reserved',
         hospitalId: 'hosp-mayo',
         unitsReserved: 4,
       }),
+      count: vi.fn().mockResolvedValue(0),
       remove: removeMock,
-    } as unknown as Repository<BiologicBatch>;
+    });
     const service = new BatchesService(
-      batchRepo,
-      {} as Repository<Drug>,
+      dataSource,
+      {} as Repository<BiologicBatch>,
       {} as Repository<Hospital>,
-      { count: vi.fn().mockResolvedValue(0) } as unknown as Repository<EmergencyLoan>,
+      noopAuditWriter,
     );
 
     await expect(service.remove('batch-reserved', mayoPharma)).rejects.toThrow(ConflictException);
@@ -65,10 +75,10 @@ describe('BatchesService (Module M6)', () => {
 
   it('rejects creating a batch with a past expiry date (400 Bad Request)', async () => {
     const service = new BatchesService(
+      createMockDataSource({}),
       {} as Repository<BiologicBatch>,
-      {} as Repository<Drug>,
       {} as Repository<Hospital>,
-      {} as Repository<EmergencyLoan>,
+      noopAuditWriter,
     );
 
     await expect(
@@ -131,10 +141,10 @@ describe('BatchesService (Module M6)', () => {
     } as unknown as Repository<Hospital>;
 
     const service = new BatchesService(
+      createMockDataSource({}),
       batchRepo,
-      {} as Repository<Drug>,
       hospitalRepo,
-      {} as Repository<EmergencyLoan>,
+      noopAuditWriter,
     );
 
     const { results } = await service.networkSearch({ drugId: 'drug-1', units: 2 }, mayoPharma);
