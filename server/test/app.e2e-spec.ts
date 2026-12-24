@@ -462,4 +462,62 @@ describe('VialRelay API (e2e — Health, Auth M3, Catalog M5)', () => {
       'LOAN_SETTLED',
     ]);
   });
+
+  it('M8 Audit trail review, public impact, and scoped dashboard summary', async () => {
+    // Public impact endpoint works without auth and exposes zero PII
+    const impactRes = await request(app.getHttpServer()).get('/api/v1/public/impact').expect(200);
+    expect(impactRes.body.hospitalsConnected).toBeGreaterThanOrEqual(6);
+    expect(impactRes.body.biologicsTracked).toBeGreaterThanOrEqual(8);
+    expect(impactRes.body.estimatedValueSavedUsd).toBeGreaterThan(0);
+
+    const adminLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin@vialrelay.org', password: 'VialRelay@2026!' })
+      .expect(200);
+    const adminToken = adminLogin.body.accessToken as string;
+
+    const pharmaLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'pharma.mayo@vialrelay.org', password: 'VialRelay@2026!' })
+      .expect(200);
+    const pharmaToken = pharmaLogin.body.accessToken as string;
+
+    // Pharmacist MUST be blocked from /audit-logs (403 Forbidden)
+    await request(app.getHttpServer())
+      .get('/api/v1/audit-logs')
+      .set('Authorization', `Bearer ${pharmaToken}`)
+      .expect(403);
+
+    // Admin can review audit trail and filter by action
+    const auditRes = await request(app.getHttpServer())
+      .get('/api/v1/audit-logs?action=LOAN_SETTLED&limit=10')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(auditRes.body.meta.total).toBeGreaterThanOrEqual(1);
+    expect(auditRes.body.data[0].action).toBe('LOAN_SETTLED');
+
+    // Entity chain-of-custody lookup rebuilds the full ordered trail
+    const settledLoanId = auditRes.body.data[0].entityId as string;
+    const chainRes = await request(app.getHttpServer())
+      .get(`/api/v1/audit-logs/entity/EmergencyLoan/${settledLoanId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(chainRes.body.length).toBeGreaterThanOrEqual(5);
+
+    // Dashboard summary scoped correctly per role
+    const pharmaDash = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/summary')
+      .set('Authorization', `Bearer ${pharmaToken}`)
+      .expect(200);
+    expect(pharmaDash.body.scope).toBe('HOSPITAL');
+    expect(pharmaDash.body.expiryDistribution).toHaveLength(4);
+    expect(pharmaDash.body.recentAuditActivity).toEqual([]);
+
+    const adminDash = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/summary')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(adminDash.body.scope).toBe('NETWORK');
+    expect(adminDash.body.recentAuditActivity.length).toBeGreaterThan(0);
+  });
 });
