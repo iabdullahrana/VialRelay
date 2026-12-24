@@ -1,0 +1,299 @@
+/* ── Dashboard KPI Row & Heat Strip ────────────────────────────────────── */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--hairline-strong);
+  margin-bottom: 32px;
+}
+
+.kpi-cell {
+  padding: 18px 16px;
+  border-right: 1px solid var(--hairline);
+}
+
+.kpi-cell:first-child {
+  padding-left: 0;
+}
+
+.kpi-cell:last-child {
+  border-right: none;
+}
+
+.kpi-num {
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 3.2vw, 2.8rem);
+  line-height: 1;
+  margin-top: 8px;
+}
+
+.kpi-sub {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--graphite);
+  margin-top: 6px;
+}
+
+.dashboard-split {
+  display: grid;
+  grid-template-columns: 1.35fr 0.9fr;
+  gap: 36px;
+}
+
+.heat-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.heat-row {
+  display: grid;
+  grid-template-columns: 64px 1fr 78px;
+  gap: 12px;
+  align-items: center;
+}
+
+.heat-track {
+  height: 10px;
+  background: var(--paper-sunken);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.heat-fill {
+  height: 100%;
+  transition: width 320ms var(--ease-out);
+}
+
+/* ── Network Search ─────────────────────────────────────────────────────── */
+.network-grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 380px) 1fr;
+  gap: 28px;
+  align-items: start;
+}
+
+.map-card {
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper-elevated);
+  border-radius: var(--radius-xs);
+  padding: 16px;
+}
+
+.lender-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--hairline);
+  align-items: center;
+}
+
+.lender-row:first-child {
+  border-top: 1px solid var(--ink);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(18, 20, 23, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 820;
+}
+
+.modal-sheet {
+  width: min(500px, 100%);
+  background: var(--paper-elevated);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-xs);
+  padding: 24px 28px;
+}
+
+/* ── Loan Kanban ────────────────────────────────────────────────────────── */
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(210px, 1fr));
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+
+.kanban-col {
+  border-top: 2px solid var(--ink);
+  background: transparent;
+  min-height: 220px;
+}
+
+.kanban-col-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 10px;
+}
+
+.kanban-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  margin-bottom: 10px;
+  background: var(--paper-elevated);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xs);
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.kanban-card:hover {
+  border-color: var(--cobalt);
+}
+
+/* ── Perforated IOU Ticket ──────────────────────────────────────────────── */
+.iou-ticket-wrap {
+  display: grid;
+  grid-template-columns: 1fr 240px;
+  max-width: 960px;
+  margin-bottom: 32px;
+}
+
+.iou-main {
+  border: 1px solid var(--ink);
+  border-right: none;
+  background: var(--paper-elevated);
+  padding: 26px 28px;
+  border-radius: var(--radius-xs) 0 0 var(--radius-xs);
+}
+
+.iou-stub {
+  position: relative;
+  border: 1px solid var(--ink);
+  border-left: 2px dashed var(--hairline-strong);
+  background: var(--paper-sunken);
+  padding: 26px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  transition:
+    transform 360ms var(--ease-out),
+    opacity 360ms var(--ease-out);
+}
+
+.iou-stub.torn {
+  transform: translate(10px, 6px) rotate(1.8deg);
+  border-left-style: solid;
+  border-left-color: var(--sage);
+}
+
+.settled-seal {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  border: 2px solid var(--sage);
+  color: var(--sage);
+  padding: 3px 9px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  transform: rotate(-8deg);
+  text-transform: uppercase;
+}
+
+.iou-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin: 20px 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.iou-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* ── Custody Timeline ───────────────────────────────────────────────────── */
+.timeline {
+  position: relative;
+  margin-top: 16px;
+  padding-left: 24px;
+  border-left: 1px solid var(--hairline-strong);
+  max-width: 720px;
+}
+
+.timeline-node {
+  position: relative;
+  padding: 0 0 22px 12px;
+}
+
+.timeline-node::before {
+  content: '';
+  position: absolute;
+  left: -29px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--cobalt);
+  border: 2px solid var(--paper);
+}
+
+.timeline-node.settled::before {
+  background: var(--sage);
+}
+
+.timeline-node.rejected::before,
+.timeline-node.cancelled::before {
+  background: var(--vermilion);
+}
+
+.audit-diff-pre {
+  margin: 10px 0 0;
+  padding: 12px;
+  background: var(--paper-sunken);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ── Responsive ─────────────────────────────────────────────────────────── */
+@media (max-width: 1000px) {
+  .kpi-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .kpi-cell {
+    border-bottom: 1px solid var(--hairline);
+  }
+  .dashboard-split,
+  .network-grid,
+  .iou-ticket-wrap {
+    grid-template-columns: 1fr;
+  }
+  .iou-main {
+    border-right: 1px solid var(--ink);
+    border-bottom: none;
+    border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  }
+  .iou-stub {
+    border-left: 1px solid var(--ink);
+    border-top: 2px dashed var(--hairline-strong);
+    border-radius: 0 0 var(--radius-xs) var(--radius-xs);
+  }
+  .iou-stub.torn {
+    transform: translate(0, 6px) rotate(0.6deg);
+  }
+}

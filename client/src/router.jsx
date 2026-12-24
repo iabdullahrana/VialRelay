@@ -1,12 +1,18 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { ProtectedRoute } from './components/layout/ProtectedRoute.jsx';
+import { AdminAuditPage } from './pages/AdminAuditPage.jsx';
+import { AdminHospitalsPage } from './pages/AdminHospitalsPage.jsx';
+import { AdminUsersPage } from './pages/AdminUsersPage.jsx';
 import { BatchDetailPage } from './pages/BatchDetailPage.jsx';
 import { BatchFormPage } from './pages/BatchFormPage.jsx';
+import { DashboardPage } from './pages/DashboardPage.jsx';
 import { InventoryPage } from './pages/InventoryPage.jsx';
 import { LandingPage } from './pages/LandingPage.jsx';
+import { LoanDetailPage } from './pages/LoanDetailPage.jsx';
+import { LoansPage } from './pages/LoansPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
-import { ModulePlaceholderPage } from './pages/ModulePlaceholderPage.jsx';
+import { NetworkSearchPage } from './pages/NetworkSearchPage.jsx';
 
 export const router = createBrowserRouter([
   {
@@ -26,25 +32,11 @@ export const router = createBrowserRouter([
     children: [
       {
         path: '/dashboard',
-        element: (
-          <ModulePlaceholderPage
-            eyebrow="Operations"
-            title="Network Dashboard"
-            description="KPI row, expiry heat strip, and Needs Your Action queue arrive in Module M11."
-            nextModule="M11"
-          />
-        ),
+        element: <DashboardPage />,
       },
       {
         path: '/network',
-        element: (
-          <ModulePlaceholderPage
-            eyebrow="Emergency Lookup"
-            title="Regional Biologic Search"
-            description="Haversine-ranked lender search, grayscale map, and one-tap request arrive in Module M11."
-            nextModule="M11"
-          />
-        ),
+        element: <NetworkSearchPage />,
       },
       {
         path: '/inventory',
@@ -64,36 +56,17 @@ export const router = createBrowserRouter([
       },
       {
         path: '/loans',
-        element: (
-          <ModulePlaceholderPage
-            eyebrow="Workflow"
-            title="Emergency Loans & IOUs"
-            description="Lifecycle Kanban board and table arrive in Module M11."
-            nextModule="M11"
-          />
-        ),
+        element: <LoansPage />,
       },
       {
         path: '/loans/:id',
-        element: (
-          <ModulePlaceholderPage
-            eyebrow="Workflow"
-            title="Perforated IOU Ticket"
-            description="Tear-off settlement stub and vertical custody timeline arrive in Module M11."
-            nextModule="M11"
-          />
-        ),
+        element: <LoanDetailPage />,
       },
       {
         path: '/admin/audit',
         element: (
           <ProtectedRoute roles={['NETWORK_ADMIN']}>
-            <ModulePlaceholderPage
-              eyebrow="Regulatory Admin"
-              title="Chain-of-Custody Audit Ledger"
-              description="Filterable audit log viewer with expandable before/after diffs arrives in Module M11."
-              nextModule="M11"
-            />
+            <AdminAuditPage />
           </ProtectedRoute>
         ),
       },
@@ -101,12 +74,7 @@ export const router = createBrowserRouter([
         path: '/admin/hospitals',
         element: (
           <ProtectedRoute roles={['NETWORK_ADMIN']}>
-            <ModulePlaceholderPage
-              eyebrow="Regulatory Admin"
-              title="Partner Hospitals Directory"
-              description="Admin facility CRUD arrives in Module M11."
-              nextModule="M11"
-            />
+            <AdminHospitalsPage />
           </ProtectedRoute>
         ),
       },
@@ -114,12 +82,7 @@ export const router = createBrowserRouter([
         path: '/admin/users',
         element: (
           <ProtectedRoute roles={['NETWORK_ADMIN']}>
-            <ModulePlaceholderPage
-              eyebrow="Regulatory Admin"
-              title="Accounts & Roles"
-              description="Admin user provisioning arrives in Module M11."
-              nextModule="M11"
-            />
+            <AdminUsersPage />
           </ProtectedRoute>
         ),
       },
