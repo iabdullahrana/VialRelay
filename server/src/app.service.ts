@@ -13,7 +13,7 @@ export class AppService {
     return {
       status: 'ok',
       service: 'vialrelay-api',
-      module: 'M3',
+      module: 'M4',
       timestamp: new Date().toISOString(),
     };
   }

@@ -6,6 +6,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { EntityNotFoundError, QueryFailedError } from 'typeorm';
 
 export interface ErrorResponseBody {
   statusCode: number;
@@ -13,6 +14,12 @@ export interface ErrorResponseBody {
   message: string | string[];
   path: string;
   timestamp: string;
+}
+
+interface PostgresDriverError {
+  code?: string;
+  detail?: string;
+  constraint?: string;
 }
 
 @Catch()
@@ -40,6 +47,33 @@ export class HttpExceptionFilter implements ExceptionFilter {
         };
         message = resp.message ?? exception.message;
         error = resp.error ?? HttpStatus[statusCode] ?? exception.name;
+      }
+    } else if (exception instanceof EntityNotFoundError) {
+      statusCode = HttpStatus.NOT_FOUND;
+      error = 'Not Found';
+      message = 'Requested record was not found';
+    } else if (exception instanceof QueryFailedError) {
+      const driverError = exception.driverError as PostgresDriverError | undefined;
+      const code = driverError?.code;
+
+      if (code === '23505') {
+        statusCode = HttpStatus.CONFLICT;
+        error = 'Conflict';
+        message = driverError?.detail ?? 'A record with this unique value already exists';
+      } else if (code === '23503') {
+        statusCode = HttpStatus.BAD_REQUEST;
+        error = 'Bad Request';
+        message = 'Referenced record does not exist or is still in use';
+      } else if (code === '23514') {
+        statusCode = HttpStatus.BAD_REQUEST;
+        error = 'Bad Request';
+        message = driverError?.constraint
+          ? `Database constraint violated: ${driverError.constraint}`
+          : 'Request violates a data integrity constraint';
+      } else if (code === '22P02') {
+        statusCode = HttpStatus.BAD_REQUEST;
+        error = 'Bad Request';
+        message = 'Invalid identifier or input format';
       }
     }
 

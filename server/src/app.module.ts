@@ -7,6 +7,8 @@ import { AppService } from './app.service.js';
 import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard.js';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter.js';
+import { HospitalScopeGuard } from './common/guards/hospital-scope.guard.js';
+import { RolesGuard } from './common/guards/roles.guard.js';
 import { envValidationSchema } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 
@@ -28,9 +30,14 @@ import { DatabaseModule } from './database/database.module.js';
   controllers: [AppController],
   providers: [
     AppService,
+    HospitalScopeGuard,
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
     },
     {
       provide: APP_FILTER,
