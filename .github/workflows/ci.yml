@@ -2,7 +2,7 @@ name: VialRelay CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, dev, 'feat/**']
   pull_request:
     branches: [main, dev]
 
@@ -12,8 +12,22 @@ concurrency:
 
 jobs:
   server-quality-and-build:
-    name: Server — Lint, Unit Tests & Build
+    name: Server — Lint, Migrations, Seed, Tests & Build
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vialrelay
+          POSTGRES_PASSWORD: vialrelay_test_pw
+          POSTGRES_DB: vialrelay_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U vialrelay -d vialrelay_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
     defaults:
       run:
         working-directory: server
@@ -45,6 +59,20 @@ jobs:
 
       - name: Run server unit tests
         run: npm test
+
+      - name: Run PostgreSQL migrations, revert & re-apply
+        run: |
+          npm run migration:run
+          npm run migration:revert
+          npm run migration:run
+
+      - name: Seed database twice (verify idempotency)
+        run: |
+          npm run seed
+          npm run seed
+
+      - name: Run server E2E tests against PostgreSQL
+        run: npm run test:e2e
 
       - name: Build server
         run: npm run build

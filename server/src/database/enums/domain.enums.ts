@@ -1,0 +1,27 @@
+export enum UserRole {
+  NETWORK_ADMIN = 'NETWORK_ADMIN',
+  PHARMACIST = 'PHARMACIST',
+}
+
+export enum DrugCategory {
+  ANTIVENOM = 'ANTIVENOM',
+  IMMUNOGLOBULIN = 'IMMUNOGLOBULIN',
+  ANTITOXIN = 'ANTITOXIN',
+  OTHER = 'OTHER',
+}
+
+export enum LoanStatus {
+  REQUESTED = 'REQUESTED',
+  ACCEPTED = 'ACCEPTED',
+  REJECTED = 'REJECTED',
+  IN_TRANSIT = 'IN_TRANSIT',
+  OUTSTANDING = 'OUTSTANDING',
+  SETTLED = 'SETTLED',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum LoanUrgency {
+  CRITICAL = 'CRITICAL',
+  HIGH = 'HIGH',
+  ROUTINE = 'ROUTINE',
+}
