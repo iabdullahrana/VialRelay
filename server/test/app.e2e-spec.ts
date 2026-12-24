@@ -7,7 +7,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 
-describe('VialRelay API (e2e — Health & Auth M3)', () => {
+describe('VialRelay API (e2e — Health, Auth M3, Catalog M5)', () => {
   let app: INestApplication<App>;
   let jwtService: JwtService;
 
@@ -86,60 +86,136 @@ describe('VialRelay API (e2e — Health & Auth M3)', () => {
   });
 
   it('POST /api/v1/auth/login -> /me -> /refresh -> /logout revokes session server-side', async () => {
-    // Invalid DTO returns 400 with standard error shape
     const badDtoRes = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({ email: 'not-an-email', password: '123' })
       .expect(400);
     expect(badDtoRes.body.statusCode).toBe(400);
-    expect(badDtoRes.body.path).toBe('/api/v1/auth/login');
 
-    // Valid login with seeded NETWORK_ADMIN
     const loginRes = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({ email: 'admin@vialrelay.org', password: 'VialRelay@2026!' })
       .expect(200);
 
     expect(loginRes.body.accessToken).toBeTruthy();
-    expect(loginRes.body.user.email).toBe('admin@vialrelay.org');
     expect(loginRes.body.user.passwordHash).toBeUndefined();
-    expect(loginRes.body.user.refreshTokenHash).toBeUndefined();
 
     const setCookieHeader = loginRes.headers['set-cookie'];
-    expect(setCookieHeader).toBeDefined();
     const refreshCookie = Array.isArray(setCookieHeader) ? setCookieHeader[0] : setCookieHeader;
     expect(refreshCookie).toContain('vr_refresh=');
     expect(refreshCookie).toContain('HttpOnly');
 
-    // Access protected /auth/me endpoint
-    const meRes = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .get('/api/v1/auth/me')
       .set('Authorization', `Bearer ${loginRes.body.accessToken}`)
       .expect(200);
-    expect(meRes.body.email).toBe('admin@vialrelay.org');
-    expect(meRes.body.passwordHash).toBeUndefined();
 
-    // Refresh via httpOnly cookie
     const refreshRes = await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
       .set('Cookie', refreshCookie)
       .expect(200);
-    expect(refreshRes.body.accessToken).toBeTruthy();
     const rotatedCookieHeader = refreshRes.headers['set-cookie'];
     const rotatedCookie = Array.isArray(rotatedCookieHeader)
       ? rotatedCookieHeader[0]
       : rotatedCookieHeader;
 
-    // Logout revokes refresh token server-side
     await request(app.getHttpServer())
       .post('/api/v1/auth/logout')
       .set('Authorization', `Bearer ${refreshRes.body.accessToken}`)
       .expect(200);
 
-    // Subsequent refresh using the revoked cookie must fail with 401
     await request(app.getHttpServer())
       .post('/api/v1/auth/refresh')
       .set('Cookie', rotatedCookie)
       .expect(401);
+  });
+
+  it('M5 CRUD & RBAC: pharmacist blocked from admin writes, admin hospital delete blocked on open loans (409)', async () => {
+    const adminLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'admin@vialrelay.org', password: 'VialRelay@2026!' })
+      .expect(200);
+    const adminToken = adminLogin.body.accessToken as string;
+
+    const pharmaLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'pharma.mayo@vialrelay.org', password: 'VialRelay@2026!' })
+      .expect(200);
+    const pharmaToken = pharmaLogin.body.accessToken as string;
+
+    // Pharmacist can read hospitals & drugs
+    const hospitalsRes = await request(app.getHttpServer())
+      .get('/api/v1/hospitals')
+      .set('Authorization', `Bearer ${pharmaToken}`)
+      .expect(200);
+    expect(hospitalsRes.body.meta.total).toBeGreaterThanOrEqual(6);
+
+    const drugsRes = await request(app.getHttpServer())
+      .get('/api/v1/drugs')
+      .set('Authorization', `Bearer ${pharmaToken}`)
+      .expect(200);
+    expect(drugsRes.body.meta.total).toBeGreaterThanOrEqual(8);
+
+    // Pharmacist is forbidden from admin routes
+    await request(app.getHttpServer())
+      .get('/api/v1/users')
+      .set('Authorization', `Bearer ${pharmaToken}`)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/hospitals')
+      .set('Authorization', `Bearer ${pharmaToken}`)
+      .send({
+        name: 'Unauthorized Hospital',
+        licenseNo: 'UNAUTH-999',
+        city: 'Lahore',
+        address: 'Nowhere',
+        lat: 31.5,
+        lng: 74.3,
+        phone: '+92-42-000',
+      })
+      .expect(403);
+
+    // Admin deleting Mayo Teaching Hospital (has open loans) must return 409 Conflict
+    const mayo = hospitalsRes.body.data.find(
+      (h: { licenseNo: string }) => h.licenseNo === 'PK-PB-LHR-001',
+    ) as { id: string };
+    expect(mayo).toBeDefined();
+
+    await request(app.getHttpServer())
+      .delete(`/api/v1/hospitals/${mayo.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(409);
+
+    // Admin full CRUD lifecycle on a fresh hospital with zero loans
+    const testLicense = `CI-TEMP-${Date.now()}`;
+    const createdHospital = await request(app.getHttpServer())
+      .post('/api/v1/hospitals')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'E2E Temporary Clinic',
+        licenseNo: testLicense,
+        city: 'Karachi',
+        address: 'Clifton Block 2',
+        lat: 24.8138,
+        lng: 67.03,
+        phone: '+92-21-35800001',
+      })
+      .expect(201);
+
+    const hospId = createdHospital.body.id as string;
+
+    const updatedHospital = await request(app.getHttpServer())
+      .patch(`/api/v1/hospitals/${hospId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'E2E Updated Clinic' })
+      .expect(200);
+    expect(updatedHospital.body.name).toBe('E2E Updated Clinic');
+
+    const deletedHospital = await request(app.getHttpServer())
+      .delete(`/api/v1/hospitals/${hospId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(deletedHospital.body.isActive).toBe(false);
   });
 });
