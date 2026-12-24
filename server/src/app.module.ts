@@ -14,6 +14,7 @@ import { envValidationSchema } from './config/env.validation.js';
 import { DatabaseModule } from './database/database.module.js';
 import { DrugsModule } from './drugs/drugs.module.js';
 import { HospitalsModule } from './hospitals/hospitals.module.js';
+import { LoansModule } from './loans/loans.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -34,6 +35,7 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     DrugsModule,
     BatchesModule,
+    LoansModule,
   ],
   controllers: [AppController],
   providers: [

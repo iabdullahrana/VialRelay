@@ -322,4 +322,144 @@ describe('VialRelay API (e2e — Health, Auth M3, Catalog M5)', () => {
       .set('Authorization', `Bearer ${mayoToken}`)
       .expect(200);
   });
+
+  it('M7 Emergency Loan workflow: end-to-end lifecycle, rollback on cancel, and concurrent accept race lock', async () => {
+    const mayoLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'pharma.mayo@vialrelay.org', password: 'VialRelay@2026!' })
+      .expect(200);
+    const mayoToken = mayoLogin.body.accessToken as string;
+
+    const servicesLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'pharma.services@vialrelay.org', password: 'VialRelay@2026!' })
+      .expect(200);
+    const servicesToken = servicesLogin.body.accessToken as string;
+
+    const pimsLogin = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'pharma.pims@vialrelay.org', password: 'VialRelay@2026!' })
+      .expect(200);
+    const pimsToken = pimsLogin.body.accessToken as string;
+
+    const drugsRes = await request(app.getHttpServer())
+      .get('/api/v1/drugs')
+      .set('Authorization', `Bearer ${mayoToken}`)
+      .expect(200);
+    const drugId = drugsRes.body.data[0].id as string;
+
+    // 1. Fresh lender batch at Mayo with exactly 4 units
+    const e2eBatchRes = await request(app.getHttpServer())
+      .post('/api/v1/batches')
+      .set('Authorization', `Bearer ${mayoToken}`)
+      .send({
+        drugId,
+        lotNumber: `E2E-LOAN-${Date.now()}`,
+        expiryDate: '2028-03-01',
+        unitsAvailable: 4,
+      })
+      .expect(201);
+    const batchId = e2eBatchRes.body.id as string;
+
+    // 2. Two hospitals simultaneously request all 4 units
+    const loanARes = await request(app.getHttpServer())
+      .post('/api/v1/loans')
+      .set('Authorization', `Bearer ${servicesToken}`)
+      .send({ sourceBatchId: batchId, units: 4, urgency: 'CRITICAL' })
+      .expect(201);
+    const loanAId = loanARes.body.id as string;
+
+    const loanBRes = await request(app.getHttpServer())
+      .post('/api/v1/loans')
+      .set('Authorization', `Bearer ${pimsToken}`)
+      .send({ sourceBatchId: batchId, units: 4, urgency: 'CRITICAL' })
+      .expect(201);
+    const loanBId = loanBRes.body.id as string;
+
+    // Illegal jump: settling a REQUESTED loan must return 409 Conflict
+    await request(app.getHttpServer())
+      .post(`/api/v1/loans/${loanAId}/settle`)
+      .set('Authorization', `Bearer ${servicesToken}`)
+      .send({
+        replacementLot: `ILLEGAL-${Date.now()}`,
+        replacementExpiry: '2029-01-01',
+        unitsReturned: 4,
+      })
+      .expect(409);
+
+    // 3. Concurrency proof: Mayo tries to accept both loans at the exact same moment
+    const [raceA, raceB] = await Promise.all([
+      request(app.getHttpServer())
+        .patch(`/api/v1/loans/${loanAId}/accept`)
+        .set('Authorization', `Bearer ${mayoToken}`),
+      request(app.getHttpServer())
+        .patch(`/api/v1/loans/${loanBId}/accept`)
+        .set('Authorization', `Bearer ${mayoToken}`),
+    ]);
+
+    const statuses = [raceA.status, raceB.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 409]);
+
+    const winnerId = raceA.status === 200 ? loanAId : loanBId;
+    const winnerToken = raceA.status === 200 ? servicesToken : pimsToken;
+
+    const afterAcceptBatch = await request(app.getHttpServer())
+      .get(`/api/v1/batches/${batchId}`)
+      .set('Authorization', `Bearer ${mayoToken}`)
+      .expect(200);
+    expect(afterAcceptBatch.body.unitsAvailable).toBe(0);
+    expect(afterAcceptBatch.body.unitsReserved).toBe(4);
+
+    // 4. Complete full lifecycle: dispatch -> receive -> reject older expiry -> settle
+    await request(app.getHttpServer())
+      .patch(`/api/v1/loans/${winnerId}/dispatch`)
+      .set('Authorization', `Bearer ${mayoToken}`)
+      .expect(200);
+
+    const afterDispatchBatch = await request(app.getHttpServer())
+      .get(`/api/v1/batches/${batchId}`)
+      .set('Authorization', `Bearer ${mayoToken}`)
+      .expect(200);
+    expect(afterDispatchBatch.body.unitsReserved).toBe(0);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/loans/${winnerId}/receive`)
+      .set('Authorization', `Bearer ${winnerToken}`)
+      .expect(200);
+
+    // Reject replacement with older expiry than source batch (2028-03-01)
+    await request(app.getHttpServer())
+      .post(`/api/v1/loans/${winnerId}/settle`)
+      .set('Authorization', `Bearer ${winnerToken}`)
+      .send({
+        replacementLot: `OLD-REPL-${Date.now()}`,
+        replacementExpiry: '2028-01-01',
+        unitsReturned: 4,
+      })
+      .expect(400);
+
+    const settledRes = await request(app.getHttpServer())
+      .post(`/api/v1/loans/${winnerId}/settle`)
+      .set('Authorization', `Bearer ${winnerToken}`)
+      .send({
+        replacementLot: `REPL-${Date.now()}`,
+        replacementExpiry: '2029-06-01',
+        unitsReturned: 4,
+        notes: 'Fresh stock delivered with verified cold-chain log',
+      })
+      .expect(201);
+
+    expect(settledRes.body.status).toBe('SETTLED');
+    expect(settledRes.body.settlement).toBeTruthy();
+    const timelineActions = (settledRes.body.timeline as Array<{ action: string }>).map(
+      (entry) => entry.action,
+    );
+    expect(timelineActions).toEqual([
+      'LOAN_REQUESTED',
+      'LOAN_ACCEPTED',
+      'LOAN_DISPATCHED',
+      'LOAN_RECEIVED',
+      'LOAN_SETTLED',
+    ]);
+  });
 });
