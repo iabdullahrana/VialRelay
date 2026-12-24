@@ -108,6 +108,14 @@ npx newman run postman/VialRelay.postman_collection.json -e postman/VialRelay.lo
 
 ---
 
+## Live Production Deployment (Zero Cost)
+
+- **Frontend (Vercel):** [https://vialrelay.vercel.app](https://vialrelay.vercel.app)
+- **Backend API (Vercel Serverless):** [https://vialrelay-api.vercel.app/api/v1/health](https://vialrelay-api.vercel.app/api/v1/health)
+- **Database (Supabase PostgreSQL 17, `ap-south-1`):** Migrated & seeded (`6` hospitals, `7` users, `8` biologics, `43` batches, `12` loans, `3` settlements, `38` audit logs)
+
+---
+
 ## Deployment Blueprints
 
 - **Frontend (Vercel):** import `client/` (`client/vercel.json` handles SPA routing) and set `VITE_API_BASE_URL`.
