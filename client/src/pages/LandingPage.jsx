@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Moon, Sun } from 'lucide-react';
 import { Barcode } from '../components/ui/Barcode.jsx';
+import { CountUpNumber } from '../components/ui/CountUpNumber.jsx';
 import { ExpiryRibbon } from '../components/ui/ExpiryRibbon.jsx';
 import { StatusStamp } from '../components/ui/StatusStamp.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -9,17 +10,20 @@ import { useTheme } from '../context/ThemeContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 import './pages.css';
 
+const TICKER_ITEMS = [
+  'LOAN_REQUESTED · Services → Mayo · 4 vials · Polyvalent Snake Antivenom',
+  'LOAN_SETTLED · PIMS ← Holy Family · Lot VR-RAB-26410 · 2 vials',
+  'BATCH_UPDATED · Mayo COLD-A2 · Row-lock verified',
+  'LOAN_DISPATCHED · Holy Family → Allied · Cold-chain 4.1°C',
+  'AUDIT_GUARD · Unauthorized edit blocked · 0 success rows written',
+];
+
 export function LandingPage() {
   const { isAuthenticated } = useAuth();
   const { isNight, toggleTheme } = useTheme();
   const { data: impact } = useApi('/public/impact');
 
   const valueSaved = impact?.estimatedValueSavedUsd ?? 0;
-  const formattedSaved = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format(valueSaved);
 
   return (
     <div className="landing-wrap">
@@ -40,7 +44,7 @@ export function LandingPage() {
           </button>
           <Link to={isAuthenticated ? '/dashboard' : '/login'} className="btn btn-primary btn-sm">
             {isAuthenticated ? 'Open Ledger' : 'Pharmacist Sign In'}
-            <ArrowRight size={14} />
+            <ArrowRight size={14} className="btn-arrow" />
           </Link>
         </div>
       </header>
@@ -50,22 +54,22 @@ export function LandingPage() {
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
           >
             <span className="eyebrow">Inter-Hospital Custody &amp; IOU Protocol</span>
             <h1 className="landing-headline">
-              Borrow life-saving vials tonight. <em>Settle lot-for-lot</em> tomorrow.
+              Borrow life-saving vials tonight.{' '}
+              <em className="landing-italic-accent">Settle lot-for-lot</em> tomorrow.
             </h1>
             <p className="landing-lede">
-              High-cost emergency biologics—snakebite antivenom, rabies immunoglobulin, botulinum
-              antitoxin—expire unused across town while an ER runs dry. VialRelay replaces phone
-              trees and paper binders with atomic lot borrowing and a regulatory chain-of-custody
-              ledger.
+              High-cost antivenom, rabies immunoglobulin, and botulinum antitoxin expire idle on one
+              pharmacy shelf while a neighboring ER runs dry. VialRelay links regional tertiary
+              hospitals on a locked, tamper-evident IOU clearinghouse.
             </p>
             <div className="landing-cta-row">
               <Link to={isAuthenticated ? '/network' : '/login'} className="btn btn-primary">
                 {isAuthenticated ? 'Launch Emergency Search' : 'Enter Clearinghouse'}
-                <ArrowRight size={15} />
+                <ArrowRight size={15} className="btn-arrow" />
               </Link>
               <Link to="/inventory" className="btn">
                 Inspect Inventory Ledger
@@ -75,38 +79,107 @@ export function LandingPage() {
 
           <motion.aside
             className="landing-impact-panel"
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.44, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
           >
-            <span className="eyebrow">Live Network Telemetry · Computed from PostgreSQL</span>
-            <div className="landing-impact-number mono">{impact ? formattedSaved : '—'}</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="eyebrow">Live Network Telemetry</span>
+              <span
+                className="eyebrow"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              >
+                <span className="pulse-dot" style={{ background: 'var(--sage)' }} /> SYNCED · UTC
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+                gap: 12,
+              }}
+            >
+              <div className="landing-impact-number mono">
+                {impact ? <CountUpNumber value={valueSaved} prefix="$" /> : '—'}
+              </div>
+              <StatusStamp status="OK" label="0 WASTE" />
+            </div>
+
             <p className="landing-impact-caption">
-              Estimated value of critical biologics actively relayed across partner hospital
-              pharmacies instead of expiring idle.
+              Critical biologic value actively relayed across partner hospitals instead of expiring
+              idle.
             </p>
-            <div style={{ marginTop: 22, paddingTop: 14, borderTop: '1px solid var(--hairline)' }}>
-              <ExpiryRibbon expiryDate="2027-01-05" />
+
+            <div className="landing-telemetry-rows">
+              <div className="telemetry-mini-row">
+                <span className="mono">ASV-POLY · Services ← Mayo</span>
+                <span className="mono" style={{ color: 'var(--cobalt)' }}>
+                  4 vials · LOCKED
+                </span>
+              </div>
+              <div className="telemetry-mini-row">
+                <span className="mono">HRIG-300 · Mayo ← PIMS</span>
+                <span className="mono" style={{ color: 'var(--amber)' }}>
+                  2 vials · 4°C
+                </span>
+              </div>
+              <div className="telemetry-mini-row">
+                <span className="mono">BOT-HEPT · Allied ← Mayo</span>
+                <span className="mono" style={{ color: 'var(--vermilion)' }}>
+                  1 vial · PRIORITY
+                </span>
+              </div>
+            </div>
+
+            <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--hairline)' }}>
+              <ExpiryRibbon expiryDate="2027-02-15" />
             </div>
           </motion.aside>
         </section>
 
+        {/* Subtle scrolling live-ledger marquee ticker */}
+        <div className="ledger-ticker" aria-label="Protocol event stream">
+          <span className="ticker-badge">LIVE LEDGER</span>
+          <div className="ticker-viewport">
+            <div className="ticker-track">
+              {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, idx) => (
+                <span key={idx} className="ticker-item mono">
+                  {item}
+                  <span className="ticker-diamond" aria-hidden="true">
+                    ◆
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
         <section className="landing-stats-row" aria-label="Network summary statistics">
           <div className="landing-stat-cell">
             <span className="eyebrow">Partner Hospitals</span>
-            <div className="landing-stat-num">{impact?.hospitalsConnected ?? '—'}</div>
+            <div className="landing-stat-num">
+              {impact ? <CountUpNumber value={impact.hospitalsConnected} /> : '—'}
+            </div>
           </div>
           <div className="landing-stat-cell">
             <span className="eyebrow">Biologics Tracked</span>
-            <div className="landing-stat-num">{impact?.biologicsTracked ?? '—'}</div>
+            <div className="landing-stat-num">
+              {impact ? <CountUpNumber value={impact.biologicsTracked} /> : '—'}
+            </div>
           </div>
           <div className="landing-stat-cell">
             <span className="eyebrow">Emergency Units Relayed</span>
-            <div className="landing-stat-num">{impact?.unitsRelayed ?? '—'}</div>
+            <div className="landing-stat-num">
+              {impact ? <CountUpNumber value={impact.unitsRelayed} /> : '—'}
+            </div>
           </div>
           <div className="landing-stat-cell">
             <span className="eyebrow">IOUs Settled Lot-for-Lot</span>
-            <div className="landing-stat-num">{impact?.loansSettled ?? '—'}</div>
+            <div className="landing-stat-num">
+              {impact ? <CountUpNumber value={impact.loansSettled} /> : '—'}
+            </div>
           </div>
         </section>
 
@@ -115,7 +188,7 @@ export function LandingPage() {
             <span className="eyebrow">Protocol Preview</span>
             <h2
               className="serif"
-              style={{ fontSize: '2.2rem', lineHeight: 1.05, margin: '8px 0 12px' }}
+              style={{ fontSize: '2.35rem', lineHeight: 1.03, margin: '8px 0 12px' }}
             >
               Every vial leaves a tamper-evident custody trail.
             </h2>
@@ -123,51 +196,65 @@ export function LandingPage() {
               style={{
                 color: 'var(--graphite)',
                 fontSize: 13.5,
-                maxWidth: 340,
+                maxWidth: 360,
                 margin: '0 0 20px',
               }}
             >
-              Unauthorized requests are blocked by server guards and never write a success entry to
-              the audit ledger.
+              From initial ER request to cold-chain courier handoff and replacement lot settlement,
+              every transition is stamped with actor role, facility, and UTC timestamp.
             </p>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 18 }}>
               <StatusStamp status="REQUESTED" />
               <StatusStamp status="IN_TRANSIT" />
               <StatusStamp status="SETTLED" />
             </div>
-            <div style={{ maxWidth: 210 }}>
+            <div
+              style={{
+                maxWidth: 230,
+                padding: '12px 14px',
+                border: '1px solid var(--hairline-strong)',
+                background: 'var(--paper-elevated)',
+                borderRadius: 'var(--radius-xs)',
+              }}
+            >
               <Barcode value="VR-2026-00106" height={28} />
             </div>
           </div>
 
           <div className="landing-steps">
             <div className="landing-step">
-              <span className="mono muted">01</span>
+              <span className="mono" style={{ color: 'var(--cobalt)', fontWeight: 500 }}>
+                01
+              </span>
               <div>
                 <h3 className="landing-step-title">Locate nearest expiring lot</h3>
                 <p className="landing-step-desc">
-                  Haversine distance ranking surfaces partner hospitals holding the biologic, sorted
-                  by proximity and soonest expiration date to cut regional waste.
+                  Haversine distance ranking surfaces partner hospitals holding verified cold-chain
+                  stock sorted by proximity and soonest expiration date.
                 </p>
               </div>
             </div>
             <div className="landing-step">
-              <span className="mono muted">02</span>
+              <span className="mono" style={{ color: 'var(--cobalt)', fontWeight: 500 }}>
+                02
+              </span>
               <div>
                 <h3 className="landing-step-title">Reserve with PostgreSQL row locks</h3>
                 <p className="landing-step-desc">
-                  Accepting an emergency loan runs inside an atomic transaction with pessimistic
-                  write locking—two simultaneous ERs can never oversell the last vials.
+                  Accepting an emergency request atomically reserves units inside a pessimistic-lock
+                  transaction, preventing double allocation across ERs.
                 </p>
               </div>
             </div>
             <div className="landing-step">
-              <span className="mono muted">03</span>
+              <span className="mono" style={{ color: 'var(--cobalt)', fontWeight: 500 }}>
+                03
+              </span>
               <div>
                 <h3 className="landing-step-title">Settle strictly with fresher stock</h3>
                 <p className="landing-step-desc">
-                  Replacement IOUs only close when the returned lot matches the biologic, covers the
-                  borrowed quantity, and carries a later expiration date.
+                  Borrowers repay the IOU ticket lot-for-lot with a replacement batch expiring
+                  strictly after the original borrowed lot date.
                 </p>
               </div>
             </div>
@@ -176,8 +263,8 @@ export function LandingPage() {
       </main>
 
       <footer className="landing-footer">
-        <span className="eyebrow">VialRelay · CS-301L Full-Stack Project</span>
-        <span className="eyebrow">React · NestJS · PostgreSQL + TypeORM · GitHub Actions</span>
+        <span className="eyebrow">VialRelay · Apothecary Ledger 2.0</span>
+        <span className="eyebrow">Punjab &amp; ICT Cold-Chain Network · UTC</span>
       </footer>
     </div>
   );

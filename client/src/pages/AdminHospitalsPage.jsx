@@ -17,11 +17,18 @@ const EMPTY_FORM = {
   phone: '',
 };
 
+function projectHospital(lat, lng) {
+  const x = ((lng - 70.5) / (75.5 - 70.5)) * 280 + 20;
+  const y = ((34.6 - lat) / (34.6 - 29.4)) * 210 + 18;
+  return { x: Math.max(16, Math.min(304, x)), y: Math.max(16, Math.min(228, y)) };
+}
+
 export function AdminHospitalsPage() {
   const toast = useToast();
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
 
   const {
     items: hospitals,
@@ -33,6 +40,8 @@ export function AdminHospitalsPage() {
     setSearch,
     refetch,
   } = usePaginatedQuery('/hospitals', {}, 15);
+
+  const selected = hospitals.find((h) => h.id === selectedId) || hospitals[0] || null;
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -65,7 +74,7 @@ export function AdminHospitalsPage() {
   };
 
   return (
-    <section>
+    <section className="vr-enter">
       <div className="page-head">
         <div>
           <span className="eyebrow">Regulatory Admin · Facilities</span>
@@ -105,59 +114,123 @@ export function AdminHospitalsPage() {
       ) : hospitals.length === 0 ? (
         <EmptyState eyebrow="Empty" title="No hospitals found" />
       ) : (
-        <>
-          <div className="ledger-table-wrap">
-            <table className="ledger-table">
-              <thead>
-                <tr>
-                  <th>Hospital</th>
-                  <th>License #</th>
-                  <th>City</th>
-                  <th>Coordinates</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {hospitals.map((h) => (
-                  <tr key={h.id}>
-                    <td>
-                      <div style={{ fontWeight: 500 }}>{h.name}</div>
-                      <div className="eyebrow" style={{ marginTop: 2 }}>
-                        {h.phone}
-                      </div>
-                    </td>
-                    <td className="mono">{h.licenseNo}</td>
-                    <td>{h.city}</td>
-                    <td className="mono muted" style={{ fontSize: 11.5 }}>
-                      {Number(h.lat).toFixed(3)}, {Number(h.lng).toFixed(3)}
-                    </td>
-                    <td>
-                      <StatusStamp status={h.isActive ? 'ACTIVE' : 'INACTIVE'} />
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      {h.isActive && (
-                        <button
-                          type="button"
-                          className="btn btn-danger btn-sm"
-                          onClick={() => handleDeactivate(h)}
-                        >
-                          Deactivate
-                        </button>
-                      )}
-                    </td>
+        <div className="admin-split-grid">
+          <div>
+            <div className="ledger-table-wrap">
+              <table className="ledger-table">
+                <thead>
+                  <tr>
+                    <th>Hospital</th>
+                    <th>License #</th>
+                    <th>City</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {hospitals.map((h) => (
+                    <tr
+                      key={h.id}
+                      onClick={() => setSelectedId(h.id)}
+                      style={{
+                        cursor: 'pointer',
+                        background: selected?.id === h.id ? 'var(--paper-elevated)' : undefined,
+                      }}
+                    >
+                      <td>
+                        <div style={{ fontWeight: 500 }}>{h.name}</div>
+                        <div className="eyebrow" style={{ marginTop: 2 }}>
+                          {h.phone}
+                        </div>
+                      </td>
+                      <td className="mono">{h.licenseNo}</td>
+                      <td>{h.city}</td>
+                      <td>
+                        <StatusStamp status={h.isActive ? 'ACTIVE' : 'INACTIVE'} />
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        {h.isActive && (
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeactivate(h);
+                            }}
+                          >
+                            Deactivate
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination meta={meta} onPageChange={setPage} />
           </div>
-          <Pagination meta={meta} onPageChange={setPage} />
-        </>
+
+          <aside className="map-card" style={{ position: 'sticky', top: 72 }}>
+            <span className="eyebrow">Facility Topology</span>
+            <svg viewBox="0 0 320 244" width="100%" style={{ marginTop: 10 }}>
+              <rect width="320" height="244" fill="var(--paper-sunken)" opacity="0.55" />
+              {hospitals.map((h) => {
+                const p = projectHospital(Number(h.lat), Number(h.lng));
+                const active = selected?.id === h.id;
+                return (
+                  <g key={h.id}>
+                    {active && (
+                      <circle
+                        cx={p.x}
+                        cy={p.y}
+                        r="14"
+                        fill="none"
+                        stroke="var(--cobalt)"
+                        strokeWidth="1"
+                        className="ring-pulse"
+                      />
+                    )}
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={active ? 6 : 4}
+                      fill={active ? 'var(--cobalt)' : 'var(--ink)'}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+            {selected && (
+              <div
+                style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--hairline)' }}
+              >
+                <div
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                >
+                  <span className="eyebrow">Selected Facility</span>
+                  <StatusStamp status={selected.isActive ? 'ACTIVE' : 'INACTIVE'} />
+                </div>
+                <div className="serif" style={{ fontSize: '1.5rem', margin: '6px 0 4px' }}>
+                  {selected.name}
+                </div>
+                <div className="mono muted" style={{ fontSize: 11.5 }}>
+                  {selected.licenseNo} · {selected.city}
+                </div>
+                <div className="mono muted" style={{ fontSize: 11.5, marginTop: 4 }}>
+                  {Number(selected.lat).toFixed(4)}, {Number(selected.lng).toFixed(4)}
+                </div>
+                <div style={{ fontSize: 12.5, color: 'var(--graphite)', marginTop: 6 }}>
+                  {selected.address}
+                </div>
+              </div>
+            )}
+          </aside>
+        </div>
       )}
 
       {formOpen && (
         <div className="modal-backdrop" onClick={() => setFormOpen(false)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-sheet vr-enter" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 className="serif" style={{ fontSize: '1.8rem', margin: 0 }}>
                 Register hospital

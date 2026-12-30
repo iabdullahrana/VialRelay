@@ -254,6 +254,11 @@
   background: var(--paper-sunken);
 }
 
+.cmd-item-active {
+  background: var(--paper-sunken);
+  box-shadow: inset 2px 0 0 var(--cobalt);
+}
+
 .cmd-item-left {
   display: flex;
   align-items: center;

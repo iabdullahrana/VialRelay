@@ -16,6 +16,25 @@ const EMPTY_USER = {
   hospitalId: '',
 };
 
+function getInitials(name = '') {
+  return name
+    .replace(/^(Dr\.|Mr\.|Ms\.)\s*/i, '')
+    .split(' ')
+    .slice(0, 2)
+    .map((p) => p[0] || '')
+    .join('')
+    .toUpperCase();
+}
+
+function getPasswordStrength(pw = '') {
+  let score = 0;
+  if (pw.length >= 8) score += 1;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+  if (/\d/.test(pw)) score += 1;
+  if (/[^A-Za-z0-9]/.test(pw)) score += 1;
+  return score;
+}
+
 export function AdminUsersPage() {
   const toast = useToast();
   const [modalOpen, setModalOpen] = useState(false);
@@ -35,6 +54,13 @@ export function AdminUsersPage() {
     setSearch,
     refetch,
   } = usePaginatedQuery('/users', {}, 20);
+
+  const adminsCount = users.filter((u) => u.role === 'NETWORK_ADMIN').length;
+  const pharmaCount = users.filter((u) => u.role === 'PHARMACIST').length;
+  const inactiveCount = users.filter((u) => !u.isActive).length;
+  const pwStrength = getPasswordStrength(form.password);
+  const pwColor =
+    pwStrength >= 4 ? 'var(--sage)' : pwStrength >= 2 ? 'var(--amber)' : 'var(--vermilion)';
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -61,7 +87,9 @@ export function AdminUsersPage() {
   const toggleActive = async (acct) => {
     try {
       await apiClient.patch(`/users/${acct.id}`, { isActive: !acct.isActive });
-      toast.success(`${acct.email} ${acct.isActive ? 'deactivated' : 'reactivated'}.`);
+      toast.success(
+        `${acct.email} ${acct.isActive ? 'deactivated — refresh sessions revoked.' : 'reactivated.'}`,
+      );
       await refetch();
     } catch (err) {
       toast.error(extractApiErrorMessage(err), 'Update failed');
@@ -69,7 +97,7 @@ export function AdminUsersPage() {
   };
 
   return (
-    <section>
+    <section className="vr-enter">
       <div className="page-head">
         <div>
           <span className="eyebrow">Regulatory Admin · Access Control</span>
@@ -88,6 +116,22 @@ export function AdminUsersPage() {
             <Plus size={14} /> Provision User
           </button>
         </div>
+      </div>
+
+      {/* Role Summary Strip */}
+      <div className="mini-stat-strip" aria-label="Role summary">
+        <span className="mono">
+          <strong>{adminsCount}</strong> <span className="muted">NETWORK ADMINS</span>
+        </span>
+        <span className="mono">
+          <strong>{pharmaCount}</strong> <span className="muted">PHARMACISTS</span>
+        </span>
+        <span className="mono">
+          <strong>{inactiveCount}</strong> <span className="muted">INACTIVE</span>
+        </span>
+        <span className="eyebrow" style={{ marginLeft: 'auto' }}>
+          ADMIN: ALL · AUDIT · USERS &nbsp;|&nbsp; PHARMACIST: OWN HOSPITAL
+        </span>
       </div>
 
       <div className="filter-bar">
@@ -125,7 +169,14 @@ export function AdminUsersPage() {
               <tbody>
                 {users.map((acct) => (
                   <tr key={acct.id}>
-                    <td style={{ fontWeight: 500 }}>{acct.fullName}</td>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span className="avatar-monogram" aria-hidden="true">
+                          {getInitials(acct.fullName)}
+                        </span>
+                        <span style={{ fontWeight: 500 }}>{acct.fullName}</span>
+                      </div>
+                    </td>
                     <td className="mono" style={{ fontSize: 12 }}>
                       {acct.email}
                     </td>
@@ -159,7 +210,7 @@ export function AdminUsersPage() {
 
       {modalOpen && (
         <div className="modal-backdrop" onClick={() => setModalOpen(false)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-sheet vr-enter" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 className="serif" style={{ fontSize: '1.8rem', margin: 0 }}>
                 Provision account
@@ -205,17 +256,32 @@ export function AdminUsersPage() {
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                 />
+                <div className="pw-meter" aria-hidden="true">
+                  {[1, 2, 3, 4].map((seg) => (
+                    <span
+                      key={seg}
+                      className="pw-seg"
+                      style={{
+                        background: seg <= pwStrength ? pwColor : 'var(--hairline)',
+                      }}
+                    />
+                  ))}
+                </div>
               </div>
               <div className="field">
                 <label className="field-label">Role</label>
-                <select
-                  className="select"
-                  value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value })}
-                >
-                  <option value="PHARMACIST">PHARMACIST</option>
-                  <option value="NETWORK_ADMIN">NETWORK_ADMIN</option>
-                </select>
+                <div className="seg-control">
+                  {['PHARMACIST', 'NETWORK_ADMIN'].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      className={`seg-btn ${form.role === r ? 'seg-active-cobalt' : ''}`}
+                      onClick={() => setForm({ ...form, role: r })}
+                    >
+                      {r.replace('_', ' ')}
+                    </button>
+                  ))}
+                </div>
               </div>
               {form.role === 'PHARMACIST' && (
                 <div className="field">
@@ -235,6 +301,9 @@ export function AdminUsersPage() {
                   </select>
                 </div>
               )}
+              <span className="eyebrow" style={{ fontSize: 9.5, marginTop: 2 }}>
+                Passwords are hashed with bcrypt (cost 12). Refresh sessions revoke on deactivation.
+              </span>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
                 <button type="button" className="btn btn-sm" onClick={() => setModalOpen(false)}>
                   Cancel

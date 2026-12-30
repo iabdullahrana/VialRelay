@@ -7,6 +7,13 @@ import { usePaginatedQuery } from '../hooks/usePaginatedQuery.js';
 import './workflow.css';
 
 const KANBAN_COLS = ['REQUESTED', 'ACCEPTED', 'IN_TRANSIT', 'OUTSTANDING', 'SETTLED'];
+const STAGE_INDEX = {
+  REQUESTED: 0,
+  ACCEPTED: 1,
+  IN_TRANSIT: 2,
+  OUTSTANDING: 3,
+  SETTLED: 4,
+};
 
 export function LoansPage() {
   const [view, setView] = useState('kanban');
@@ -21,8 +28,11 @@ export function LoansPage() {
     refetch,
   } = usePaginatedQuery('/loans', { direction: 'all', status: '' }, 50);
 
+  const settledCount = loans.filter((l) => l.status === 'SETTLED').length;
+  const activeCount = loans.length - settledCount;
+
   return (
-    <section>
+    <section className="vr-enter">
       <div className="page-head">
         <div>
           <span className="eyebrow">Workflow · Custody &amp; Settlement</span>
@@ -55,21 +65,31 @@ export function LoansPage() {
         </div>
       </div>
 
-      <div className="filter-chips" role="group" aria-label="Loan direction filters">
-        {[
-          { label: 'All Loans', value: 'all' },
-          { label: 'Incoming (We Lend)', value: 'incoming' },
-          { label: 'Outgoing (We Borrow)', value: 'outgoing' },
-        ].map((chip) => (
-          <button
-            key={chip.value}
-            type="button"
-            className={`chip ${filters.direction === chip.value ? 'active' : ''}`}
-            onClick={() => updateFilter('direction', chip.value)}
-          >
-            {chip.label}
-          </button>
-        ))}
+      <div
+        className="filter-chips"
+        role="group"
+        aria-label="Loan direction filters"
+        style={{ justifyContent: 'space-between', alignItems: 'center' }}
+      >
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {[
+            { label: 'All Loans', value: 'all' },
+            { label: 'Incoming (We Lend)', value: 'incoming' },
+            { label: 'Outgoing (We Borrow)', value: 'outgoing' },
+          ].map((chip) => (
+            <button
+              key={chip.value}
+              type="button"
+              className={`chip ${filters.direction === chip.value ? 'active' : ''}`}
+              onClick={() => updateFilter('direction', chip.value)}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+        <span className="eyebrow">
+          {activeCount} Active · {settledCount} Settled
+        </span>
       </div>
 
       {isLoading ? (
@@ -100,27 +120,58 @@ export function LoansPage() {
                   </span>
                 </div>
                 {colLoans.length === 0 ? (
-                  <div className="eyebrow" style={{ padding: '14px 4px', opacity: 0.6 }}>
+                  <div
+                    className="eyebrow"
+                    style={{
+                      padding: '18px 8px',
+                      textAlign: 'center',
+                      border: '1px dashed var(--hairline-strong)',
+                      opacity: 0.65,
+                    }}
+                  >
                     — Empty —
                   </div>
                 ) : (
-                  colLoans.map((loan) => (
-                    <Link key={loan.id} to={`/loans/${loan.id}`} className="kanban-card">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                        <span className="mono" style={{ fontSize: 11.5, fontWeight: 500 }}>
-                          {loan.refCode}
-                        </span>
-                        <StatusStamp status={loan.displayStatus} />
-                      </div>
-                      <div style={{ fontSize: 13.5, fontWeight: 500, lineHeight: 1.3 }}>
-                        {loan.sourceBatch?.drug?.genericName || 'Biologic'}
-                      </div>
-                      <div className="eyebrow" style={{ marginTop: 2 }}>
-                        {loan.units} unit(s) · {loan.borrowerHospital?.city} ←{' '}
-                        {loan.lenderHospital?.city}
-                      </div>
-                    </Link>
-                  ))
+                  colLoans.map((loan) => {
+                    const step = STAGE_INDEX[loan.status] ?? 0;
+                    const urgencyCls =
+                      loan.urgency === 'CRITICAL'
+                        ? 'urgency-critical'
+                        : loan.urgency === 'HIGH'
+                          ? 'urgency-high'
+                          : 'urgency-routine';
+                    return (
+                      <Link
+                        key={loan.id}
+                        to={`/loans/${loan.id}`}
+                        className={`kanban-card ${urgencyCls}`}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                          <span className="mono" style={{ fontSize: 11.5, fontWeight: 500 }}>
+                            {loan.refCode}
+                          </span>
+                          <StatusStamp status={loan.displayStatus} />
+                        </div>
+                        <div style={{ fontSize: 13.5, fontWeight: 500, lineHeight: 1.3 }}>
+                          {loan.sourceBatch?.drug?.genericName || 'Biologic'}
+                        </div>
+                        <div className="eyebrow" style={{ marginTop: 2 }}>
+                          {loan.units} unit(s) · {loan.borrowerHospital?.city} ←{' '}
+                          {loan.lenderHospital?.city}
+                        </div>
+                        <div className="stage-dots" aria-hidden="true">
+                          {[0, 1, 2, 3, 4].map((dot) => (
+                            <span
+                              key={dot}
+                              className={`stage-dot ${dot <= step ? 'filled' : ''} ${
+                                dot === step && loan.status !== 'SETTLED' ? 'current' : ''
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </Link>
+                    );
+                  })
                 )}
               </div>
             );
@@ -143,7 +194,7 @@ export function LoansPage() {
               </thead>
               <tbody>
                 {loans.map((loan) => (
-                  <tr key={loan.id}>
+                  <tr key={loan.id} className={loan.isOverdue ? 'row-critical' : ''}>
                     <td className="mono">{loan.refCode}</td>
                     <td>{loan.sourceBatch?.drug?.genericName}</td>
                     <td>

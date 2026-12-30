@@ -10,6 +10,14 @@ import { useToast } from '../context/ToastContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 import './workflow.css';
 
+const LIFECYCLE_STAGES = [
+  { key: 'REQUESTED', label: 'Requested' },
+  { key: 'ACCEPTED', label: 'Accepted' },
+  { key: 'IN_TRANSIT', label: 'In Transit' },
+  { key: 'OUTSTANDING', label: 'Outstanding' },
+  { key: 'SETTLED', label: 'Settled' },
+];
+
 export function LoanDetailPage() {
   const { id } = useParams();
   const { user, isAdmin } = useAuth();
@@ -32,6 +40,7 @@ export function LoanDetailPage() {
   const isLender = isAdmin || user?.hospitalId === loan.lenderHospitalId;
   const isBorrower = isAdmin || user?.hospitalId === loan.borrowerHospitalId;
   const isSettled = loan.status === 'SETTLED';
+  const stageIdx = LIFECYCLE_STAGES.findIndex((s) => s.key === loan.status);
 
   const runAction = async (label, fn) => {
     setBusyAction(label);
@@ -61,16 +70,27 @@ export function LoanDetailPage() {
   };
 
   return (
-    <section>
-      <div style={{ marginBottom: 16 }}>
+    <section className="vr-enter">
+      <div
+        style={{
+          marginBottom: 16,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}
+      >
         <Link to="/loans" className="btn btn-sm btn-ghost">
           <ArrowLeft size={14} /> Back to loans board
         </Link>
+        <span className="eyebrow">IOU TICKET · {loan.refCode}</span>
       </div>
 
       {/* Signature Perforated IOU Ticket */}
       <article className="iou-ticket-wrap" aria-label="Emergency Loan IOU Ticket">
         <div className="iou-main">
+          <span className="perf-notch perf-notch-top" aria-hidden="true" />
+          <span className="perf-notch perf-notch-bottom" aria-hidden="true" />
+
           <div
             style={{
               display: 'flex',
@@ -83,7 +103,7 @@ export function LoanDetailPage() {
               <span className="eyebrow">Emergency Biologic Promissory Ticket</span>
               <h1
                 className="serif"
-                style={{ fontSize: '2.2rem', lineHeight: 1.05, margin: '6px 0 4px' }}
+                style={{ fontSize: '2.3rem', lineHeight: 1.04, margin: '6px 0 4px' }}
               >
                 {loan.sourceBatch?.drug?.genericName || 'Biologic Lot'}
               </h1>
@@ -94,6 +114,34 @@ export function LoanDetailPage() {
             </div>
             <StatusStamp status={loan.displayStatus} />
           </div>
+
+          {/* 5-Node Lifecycle Progress Rail */}
+          {stageIdx >= 0 && (
+            <div className="lifecycle-rail" aria-label="Loan lifecycle progress">
+              <div className="lifecycle-labels">
+                {LIFECYCLE_STAGES.map((st, idx) => (
+                  <span
+                    key={st.key}
+                    className={`lifecycle-step ${
+                      idx < stageIdx ? 'done' : idx === stageIdx ? 'active' : ''
+                    }`}
+                  >
+                    <span className="lifecycle-dot" />
+                    {st.label}
+                  </span>
+                ))}
+              </div>
+              <div className="lifecycle-track">
+                <div
+                  className="lifecycle-fill"
+                  style={{
+                    width: `${(stageIdx / (LIFECYCLE_STAGES.length - 1)) * 100}%`,
+                    background: isSettled ? 'var(--sage)' : 'var(--cobalt)',
+                  }}
+                />
+              </div>
+            </div>
+          )}
 
           <div className="iou-detail-grid">
             <div>
@@ -112,8 +160,17 @@ export function LoanDetailPage() {
             </div>
             <div>
               <span className="eyebrow">Clinical Urgency</span>
-              <div className="mono" style={{ marginTop: 4 }}>
-                {loan.urgency}
+              <div style={{ marginTop: 6 }}>
+                <StatusStamp
+                  status={
+                    loan.urgency === 'CRITICAL'
+                      ? 'OVERDUE'
+                      : loan.urgency === 'HIGH'
+                        ? 'WARNING'
+                        : 'OK'
+                  }
+                  label={`${loan.urgency}${loan.urgency === 'CRITICAL' ? ' · ER ACTIVE' : ''}`}
+                />
               </div>
             </div>
             <div>
@@ -197,13 +254,13 @@ export function LoanDetailPage() {
               </button>
             )}
 
-            {loan.status === 'OUTSTANDING' && (isBorrower || isLender) && (
+            {loan.status === 'OUTSTANDING' && (isBorrower || isLender) && !settleOpen && (
               <button
                 type="button"
                 className="btn btn-sage btn-sm"
                 onClick={() => {
                   setUnitsReturned(String(loan.units));
-                  setSettleOpen((v) => !v);
+                  setSettleOpen(true);
                 }}
               >
                 Settle with Replacement Lot
@@ -257,21 +314,16 @@ export function LoanDetailPage() {
           )}
 
           {settleOpen && (
-            <form
-              onSubmit={handleSettleSubmit}
-              style={{
-                marginTop: 16,
-                paddingTop: 16,
-                borderTop: '1px solid var(--hairline)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 12,
-              }}
-            >
-              <span className="eyebrow">
-                Must expire strictly after {String(loan.sourceBatch?.expiryDate).slice(0, 10)}
-              </span>
-              <div className="form-grid-2">
+            <form onSubmit={handleSettleSubmit} className="settle-panel">
+              <div
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+              >
+                <span className="eyebrow" style={{ color: 'var(--sage)' }}>
+                  Settle with Replacement Lot
+                </span>
+                <span className="eyebrow">Lot-for-Lot Protocol</span>
+              </div>
+              <div className="form-grid-3" style={{ marginTop: 12 }}>
                 <div className="field">
                   <label htmlFor="settle-lot" className="field-label">
                     Replacement Lot #
@@ -282,7 +334,7 @@ export function LoanDetailPage() {
                     className="input mono"
                     value={replacementLot}
                     onChange={(e) => setReplacementLot(e.target.value)}
-                    placeholder="VR-REPL-9901"
+                    placeholder="VR-REPL-901"
                   />
                 </div>
                 <div className="field">
@@ -297,9 +349,10 @@ export function LoanDetailPage() {
                     value={replacementExpiry}
                     onChange={(e) => setReplacementExpiry(e.target.value)}
                   />
+                  <span className="eyebrow" style={{ fontSize: 9.5 }}>
+                    After {String(loan.sourceBatch?.expiryDate).slice(0, 10)}
+                  </span>
                 </div>
-              </div>
-              <div className="form-grid-2">
                 <div className="field">
                   <label htmlFor="settle-qty" className="field-label">
                     Units Returned (≥ {loan.units})
@@ -314,29 +367,29 @@ export function LoanDetailPage() {
                     onChange={(e) => setUnitsReturned(e.target.value)}
                   />
                 </div>
-                <div className="field">
-                  <label htmlFor="settle-notes" className="field-label">
-                    Inspection Notes
-                  </label>
-                  <input
-                    id="settle-notes"
-                    className="input"
-                    value={settleNotes}
-                    onChange={(e) => setSettleNotes(e.target.value)}
-                    placeholder="Seal intact at 4°C"
-                  />
-                </div>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="field" style={{ marginTop: 10 }}>
+                <label htmlFor="settle-notes" className="field-label">
+                  Inspection Notes
+                </label>
+                <input
+                  id="settle-notes"
+                  className="input"
+                  value={settleNotes}
+                  onChange={(e) => setSettleNotes(e.target.value)}
+                  placeholder="Seal intact at 4.1°C"
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
+                <button type="button" className="btn btn-sm" onClick={() => setSettleOpen(false)}>
+                  Cancel
+                </button>
                 <button
                   type="submit"
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-sm btn-sage-solid"
                   disabled={Boolean(busyAction)}
                 >
                   {busyAction === 'settle' ? 'Settling…' : 'Confirm Settlement'}
-                </button>
-                <button type="button" className="btn btn-sm" onClick={() => setSettleOpen(false)}>
-                  Cancel
                 </button>
               </div>
             </form>
@@ -355,7 +408,7 @@ export function LoanDetailPage() {
 
           <div style={{ margin: '24px 0' }}>
             <span className="eyebrow">Obligation</span>
-            <div className="serif" style={{ fontSize: '3.2rem', lineHeight: 0.95, marginTop: 4 }}>
+            <div className="serif" style={{ fontSize: '3.4rem', lineHeight: 0.95, marginTop: 4 }}>
               {loan.units}
             </div>
             <div className="eyebrow">{loan.sourceBatch?.drug?.unitLabel || 'vial'}(s) owed</div>
@@ -399,11 +452,9 @@ export function LoanDetailPage() {
                     {entry.action}
                   </span>
                   <span className="mono muted" style={{ fontSize: 11 }}>
-                    {new Date(entry.createdAt).toISOString().replace('T', ' ').slice(0, 19)} UTC
+                    {new Date(entry.createdAt).toISOString().replace('T', ' ').slice(0, 19)} UTC ·
+                    ROLE · {entry.actorRole}
                   </span>
-                </div>
-                <div className="eyebrow" style={{ marginTop: 2 }}>
-                  ROLE · {entry.actorRole}
                 </div>
                 {entry.metadata && Object.keys(entry.metadata).length > 0 && (
                   <pre className="audit-diff-pre">{JSON.stringify(entry.metadata, null, 2)}</pre>

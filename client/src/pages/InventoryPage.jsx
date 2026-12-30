@@ -32,8 +32,12 @@ export function InventoryPage() {
     refetch,
   } = usePaginatedQuery('/batches', { sort: 'expiry_asc', drugId: '', expiresWithinDays: '' }, 12);
 
+  const pageUnits = batches.reduce((s, b) => s + (b.unitsAvailable || 0), 0);
+  const pageReserved = batches.reduce((s, b) => s + (b.unitsReserved || 0), 0);
+  const pageCritical = batches.filter((b) => b.expiryStatus === 'CRITICAL').length;
+
   return (
-    <section>
+    <section className="vr-enter">
       <div className="page-head">
         <div>
           <span className="eyebrow">Inventory · Biologic Batches</span>
@@ -51,6 +55,23 @@ export function InventoryPage() {
             <Plus size={15} /> Log Biologic Batch
           </Link>
         </div>
+      </div>
+
+      {/* Live Summary Mini-Strip */}
+      <div className="mini-stat-strip" aria-label="Inventory summary">
+        <span className="mono">
+          <strong>{meta.total}</strong> <span className="muted">LOTS</span>
+        </span>
+        <span className="mono">
+          <strong>{pageUnits}</strong> <span className="muted">AVAIL (PAGE)</span>
+        </span>
+        <span className="mono" style={{ color: pageCritical > 0 ? 'var(--vermilion)' : 'inherit' }}>
+          <strong>{pageCritical}</strong>{' '}
+          <span className={pageCritical > 0 ? '' : 'muted'}>CRITICAL ≤14D</span>
+        </span>
+        <span className="mono">
+          <strong>{pageReserved}</strong> <span className="muted">RESERVED</span>
+        </span>
       </div>
 
       <div className="filter-bar">
@@ -146,7 +167,14 @@ export function InventoryPage() {
               </thead>
               <tbody>
                 {batches.map((batch) => (
-                  <tr key={batch.id}>
+                  <tr
+                    key={batch.id}
+                    className={
+                      batch.expiryStatus === 'CRITICAL' || batch.expiryStatus === 'EXPIRED'
+                        ? 'row-critical'
+                        : ''
+                    }
+                  >
                     <td>
                       <div style={{ fontWeight: 500 }}>{batch.drug?.genericName}</div>
                       <div className="eyebrow" style={{ marginTop: 2 }}>
