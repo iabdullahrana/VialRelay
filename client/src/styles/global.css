@@ -9,6 +9,9 @@ body {
   margin: 0;
   padding: 0;
   background-color: var(--paper);
+  background-image:
+    radial-gradient(ellipse at center, transparent 58%, var(--vignette) 100%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: 14px;
@@ -16,8 +19,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition:
-    background-color var(--dur-mid) var(--ease-out),
-    color var(--dur-mid) var(--ease-out);
+    background-color 300ms var(--ease-out),
+    color 300ms var(--ease-out);
 }
 
 a {
@@ -61,6 +64,55 @@ textarea {
   color: var(--graphite);
 }
 
+/* Shared Animations */
+@keyframes vr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vr-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes vr-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+.vr-enter {
+  animation: vr-rise 320ms var(--ease-out) both;
+}
+
+.pulse-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  animation: vr-pulse 1.8s ease-in-out infinite;
+}
+
 /* Ledger buttons */
 .btn {
   display: inline-flex;
@@ -80,12 +132,26 @@ textarea {
   transition:
     background-color var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+    color var(--dur-fast) var(--ease-out),
+    transform 100ms var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.btn svg {
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .btn:hover:not(:disabled) {
   background: var(--paper-sunken);
   border-color: var(--ink);
+}
+
+.btn:hover:not(:disabled) .btn-arrow {
+  transform: translateX(4px);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn:disabled {
@@ -103,6 +169,7 @@ textarea {
   background: var(--cobalt-hover);
   border-color: var(--cobalt-hover);
   color: #ffffff;
+  box-shadow: 0 4px 16px -4px var(--cobalt-glow);
 }
 
 [data-theme='night'] .btn-primary {
@@ -158,6 +225,11 @@ textarea {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--graphite);
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.field:focus-within .field-label {
+  color: var(--cobalt);
 }
 
 .input,
@@ -170,7 +242,9 @@ textarea {
   border-radius: var(--radius-xs);
   background: var(--paper-elevated);
   color: var(--ink);
-  transition: border-color var(--dur-fast) var(--ease-out);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
 
 .textarea {
@@ -185,6 +259,7 @@ textarea {
 .textarea:focus {
   outline: none;
   border-color: var(--cobalt);
+  box-shadow: 0 0 0 3px var(--cobalt-tint);
 }
 
 .input-error {
@@ -239,6 +314,18 @@ textarea {
   background: var(--paper-elevated);
 }
 
+.ledger-table tbody tr.row-critical td:first-child {
+  box-shadow: inset 3px 0 0 var(--vermilion);
+}
+
+.ledger-table tbody tr:hover td:first-child {
+  box-shadow: inset 2px 0 0 var(--cobalt);
+}
+
+.ledger-table tbody tr.row-critical:hover td:first-child {
+  box-shadow: inset 3px 0 0 var(--vermilion);
+}
+
 .ledger-table tbody tr:last-child td {
   border-bottom: none;
 }
@@ -258,9 +345,9 @@ textarea {
 .page-title {
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: clamp(2rem, 3.6vw, 2.75rem);
-  line-height: 1.05;
-  letter-spacing: -0.02em;
+  font-size: clamp(2.1rem, 3.8vw, 2.85rem);
+  line-height: 1.03;
+  letter-spacing: -0.022em;
   margin: 4px 0 0;
 }
 
@@ -306,6 +393,7 @@ textarea {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

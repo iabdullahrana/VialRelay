@@ -60,6 +60,103 @@
   color: var(--cobalt);
 }
 
+.landing-italic-accent {
+  font-style: italic;
+  color: var(--cobalt);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
+  text-decoration-color: var(--cobalt-glow);
+}
+
+.landing-telemetry-rows {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.telemetry-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.ledger-ticker {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline-strong);
+  background: var(--paper-sunken);
+  overflow: hidden;
+  height: 36px;
+}
+
+.ticker-badge {
+  flex-shrink: 0;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ticker-viewport {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+.ticker-track {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  width: max-content;
+  white-space: nowrap;
+  padding-left: 24px;
+  animation: vr-marquee 28s linear infinite;
+}
+
+.ledger-ticker:hover .ticker-track {
+  animation-play-state: paused;
+}
+
+.ticker-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+}
+
+.ticker-diamond {
+  color: var(--brass);
+  font-size: 9px;
+}
+
+@keyframes vr-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 .landing-lede {
   font-size: 15.5px;
   line-height: 1.58;
@@ -205,6 +302,39 @@
   flex-direction: column;
   gap: 16px;
   margin-top: 24px;
+}
+
+.form-shake {
+  animation: vr-shake 280ms ease;
+}
+
+.chip-cobalt-active {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+  color: #fff;
+}
+
+.chip-cobalt-active:hover {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+  color: #fff;
+}
+
+@keyframes vr-ring {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.ring-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vr-ring 2.4s var(--ease-out) infinite;
 }
 
 .login-error-banner {
@@ -385,6 +515,80 @@
   padding: 20px 28px;
 }
 
+/* ── Mini Stat Strip & Form Preview ─────────────────────────────────────── */
+.mini-stat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--hairline-strong);
+  margin-bottom: 18px;
+  background: var(--paper-elevated);
+}
+
+.mini-stat-strip > * {
+  padding: 12px 18px;
+  border-right: 1px solid var(--hairline);
+}
+
+.mini-stat-strip > *:last-child {
+  border-right: none;
+}
+
+.form-preview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(260px, 340px);
+  gap: 28px;
+  align-items: start;
+}
+
+.live-preview-card {
+  position: sticky;
+  top: calc(var(--topbar-height) + 20px);
+  border: 1px solid var(--ink);
+  background: var(--paper-elevated);
+  border-radius: var(--radius-xs);
+  padding: 20px;
+}
+
+/* ── Brass Double-Framed Vial Label & Allocation Gauge ──────────────────── */
+.vial-label-brass {
+  border: 1px solid var(--brass);
+  padding: 4px;
+  background: var(--brass-soft);
+  border-radius: var(--radius-xs);
+  max-width: 828px;
+}
+
+.vial-label-inner {
+  border: 1px solid var(--ink);
+  background: var(--paper-elevated);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+}
+
+.alloc-gauge-track {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  background: var(--paper-sunken);
+  border: 1px solid var(--hairline);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.alloc-avail {
+  height: 100%;
+  background: var(--sage);
+  transition: width 360ms var(--ease-out);
+}
+
+.alloc-reserved {
+  height: 100%;
+  background: var(--amber);
+  transition: width 360ms var(--ease-out);
+}
+
 /* ── Form Layout ────────────────────────────────────────────────────────── */
 .ledger-form {
   max-width: 680px;
@@ -403,8 +607,13 @@
 @media (max-width: 900px) {
   .landing-hero-grid,
   .landing-protocol,
-  .login-split {
+  .login-split,
+  .form-preview-grid {
     grid-template-columns: 1fr;
+  }
+
+  .live-preview-card {
+    position: static;
   }
 
   .landing-stats-row {

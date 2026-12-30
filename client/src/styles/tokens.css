@@ -1,20 +1,27 @@
 :root {
-  /* Apothecary Ledger — Day Shift */
+  /* Apothecary Ledger 2.0 — Day Shift */
   --paper: #f3f0e8;
   --paper-elevated: #faf8f3;
   --paper-sunken: #eae5d9;
+  --vignette: #ede7d8;
   --ink: #121417;
   --ink-soft: #2e3137;
   --graphite: #5c6068;
   --hairline: #d8d2c4;
   --hairline-strong: #b8b09e;
 
+  /* Brass micro-accent (ornaments, inset borders, seals ONLY) */
+  --brass: #b08d3c;
+  --brass-soft: rgba(176, 141, 60, 0.42);
+
   /* Semantic accents — color always carries meaning */
   --cobalt: #1e3fd8;
   --cobalt-hover: #1733b2;
   --cobalt-tint: rgba(30, 63, 216, 0.08);
+  --cobalt-glow: rgba(30, 63, 216, 0.22);
   --vermilion: #e2462a;
-  --vermilion-tint: rgba(226, 70, 42, 0.09);
+  --vermilion-tint: rgba(226, 70, 42, 0.085);
+  --vermilion-glow: rgba(226, 70, 42, 0.26);
   --sage: #3f7d5c;
   --sage-tint: rgba(63, 125, 92, 0.1);
   --amber: #9b6b18;
@@ -33,7 +40,8 @@
   /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 150ms;
-  --dur-mid: 220ms;
+  --dur-mid: 240ms;
+  --dur-slow: 420ms;
 
   /* Layout */
   --rail-width: 244px;
@@ -44,17 +52,23 @@
   --paper: #0d0e10;
   --paper-elevated: #14161a;
   --paper-sunken: #1a1d22;
+  --vignette: #070809;
   --ink: #ece8df;
   --ink-soft: #cfc9bc;
   --graphite: #8d9096;
   --hairline: #24262a;
   --hairline-strong: #373a42;
 
+  --brass: #c9a24d;
+  --brass-soft: rgba(201, 162, 77, 0.38);
+
   --cobalt: #6d86ff;
   --cobalt-hover: #8ca0ff;
   --cobalt-tint: rgba(109, 134, 255, 0.12);
+  --cobalt-glow: rgba(109, 134, 255, 0.28);
   --vermilion: #ff6a4d;
   --vermilion-tint: rgba(255, 106, 77, 0.13);
+  --vermilion-glow: rgba(255, 106, 77, 0.32);
   --sage: #6fbf94;
   --sage-tint: rgba(111, 191, 148, 0.12);
   --amber: #e2b159;

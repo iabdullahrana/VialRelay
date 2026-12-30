@@ -20,6 +20,18 @@
   border-right: none;
 }
 
+.kpi-cell-alert {
+  background: var(--vermilion-tint);
+  box-shadow: inset 0 2px 0 var(--vermilion);
+}
+
+.panel-framed {
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper-elevated);
+  border-radius: var(--radius-xs);
+  padding: 20px;
+}
+
 .kpi-num {
   font-family: var(--font-display);
   font-size: clamp(2.1rem, 3.2vw, 2.8rem);
@@ -94,6 +106,74 @@
   border-top: 1px solid var(--ink);
 }
 
+.lender-row {
+  padding-left: 10px;
+  padding-right: 10px;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.lender-row-active {
+  background: var(--paper-elevated);
+  box-shadow: inset 3px 0 0 var(--cobalt);
+}
+
+.seg-control {
+  display: inline-flex;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  background: var(--paper-sunken);
+  width: 100%;
+}
+
+.seg-btn {
+  flex: 1;
+  height: 34px;
+  padding: 0 12px;
+  border: none;
+  border-right: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--graphite);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.seg-btn:last-child {
+  border-right: none;
+}
+
+.seg-btn:hover {
+  color: var(--ink);
+}
+
+.seg-active-vermilion {
+  background: var(--vermilion);
+  color: #fff;
+}
+
+.seg-active-amber {
+  background: var(--amber);
+  color: #fff;
+}
+
+.seg-active-neutral {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.seg-active-cobalt {
+  background: var(--cobalt);
+  color: #fff;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -153,12 +233,199 @@
   border-color: var(--cobalt);
 }
 
+.urgency-critical {
+  border-left: 3px solid var(--vermilion);
+}
+
+.urgency-high {
+  border-left: 3px solid var(--amber);
+}
+
+.urgency-routine {
+  border-left: 3px solid var(--hairline-strong);
+}
+
+.stage-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stage-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hairline-strong);
+}
+
+.stage-dot.filled {
+  background: var(--sage);
+}
+
+.stage-dot.current {
+  background: var(--cobalt);
+  box-shadow: 0 0 0 2px var(--cobalt-glow);
+}
+
 /* ── Perforated IOU Ticket ──────────────────────────────────────────────── */
 .iou-ticket-wrap {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 240px;
   max-width: 960px;
   margin-bottom: 32px;
+}
+
+.perf-notch {
+  position: absolute;
+  right: 230px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.perf-notch-top {
+  top: -10px;
+  clip-path: inset(50% 0 0 0);
+}
+
+.perf-notch-bottom {
+  bottom: -10px;
+  clip-path: inset(0 0 50% 0);
+}
+
+/* ── Loan Lifecycle Rail ────────────────────────────────────────────────── */
+.lifecycle-rail {
+  position: relative;
+  margin: 20px 0 24px;
+  padding: 0 6px;
+}
+
+.lifecycle-track {
+  position: relative;
+  height: 2px;
+  background: var(--hairline-strong);
+  margin: 10px 0;
+}
+
+.lifecycle-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: var(--cobalt);
+  transition: width 360ms var(--ease-out);
+}
+
+.lifecycle-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lifecycle-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--graphite);
+}
+
+.lifecycle-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--hairline-strong);
+  background: var(--paper-elevated);
+}
+
+.lifecycle-step.done {
+  color: var(--sage);
+}
+
+.lifecycle-step.done .lifecycle-dot {
+  background: var(--sage);
+  border-color: var(--sage);
+}
+
+.lifecycle-step.active {
+  color: var(--cobalt);
+  font-weight: 500;
+}
+
+.lifecycle-step.active .lifecycle-dot {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+  box-shadow: 0 0 0 3px var(--cobalt-glow);
+}
+
+.settle-panel {
+  margin-top: 20px;
+  padding: 18px 20px;
+  border: 1px solid var(--sage);
+  background: var(--sage-tint);
+  border-radius: var(--radius-xs);
+}
+
+.btn-sage-solid {
+  background: var(--sage);
+  border-color: var(--sage);
+  color: #fff;
+}
+
+.btn-sage-solid:hover {
+  filter: brightness(0.94);
+}
+
+.form-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.admin-split-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 340px;
+  gap: 24px;
+  align-items: start;
+}
+
+.avatar-monogram {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper-sunken);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.pw-meter {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.pw-seg {
+  height: 3px;
+  background: var(--hairline);
+  border-radius: 1px;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 
 .iou-main {
@@ -280,8 +547,13 @@
   }
   .dashboard-split,
   .network-grid,
-  .iou-ticket-wrap {
+  .iou-ticket-wrap,
+  .admin-split-grid,
+  .form-grid-3 {
     grid-template-columns: 1fr;
+  }
+  .perf-notch {
+    display: none;
   }
   .iou-main {
     border-right: 1px solid var(--ink);

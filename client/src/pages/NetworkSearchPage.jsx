@@ -10,7 +10,6 @@ import { useToast } from '../context/ToastContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 import './workflow.css';
 
-// Project Pakistan lat/lng bounds to SVG viewport for crisp offline-capable grayscale map
 function projectPoint(lat, lng) {
   const x = ((lng - 70.5) / (75.5 - 70.5)) * 320 + 20;
   const y = ((34.6 - lat) / (34.6 - 29.4)) * 270 + 18;
@@ -32,6 +31,7 @@ export function NetworkSearchPage() {
 
   const [drugId, setDrugId] = useState(searchParams.get('drugId') || '');
   const [units, setUnits] = useState(2);
+  const [hoveredId, setHoveredId] = useState(null);
   const [selectedBatch, setSelectedBatch] = useState(null);
   const [borrowerHospitalId, setBorrowerHospitalId] = useState(user?.hospitalId || '');
   const [urgency, setUrgency] = useState('CRITICAL');
@@ -84,7 +84,7 @@ export function NetworkSearchPage() {
     : null;
 
   return (
-    <section>
+    <section className="vr-enter">
       <div className="page-head">
         <div>
           <span className="eyebrow">Emergency Lookup · Haversine Ranking</span>
@@ -98,7 +98,8 @@ export function NetworkSearchPage() {
 
       <form
         onSubmit={handleSearch}
-        style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 28, alignItems: 'end' }}
+        className="panel-framed"
+        style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 28, alignItems: 'end' }}
       >
         <div className="field" style={{ flex: 1, minWidth: 260 }}>
           <label htmlFor="ns-drug" className="field-label">
@@ -140,7 +141,10 @@ export function NetworkSearchPage() {
 
       <div className="network-grid">
         <aside className="map-card" aria-label="Regional hospital distance map">
-          <span className="eyebrow">Grayscale Topology · Haversine Radii</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span className="eyebrow">Grayscale Topology · Haversine Radii</span>
+            {isLoading && <span className="pulse-dot" style={{ background: 'var(--cobalt)' }} />}
+          </div>
           <svg viewBox="0 0 360 306" width="100%" style={{ marginTop: 12 }}>
             <defs>
               <pattern id="ns-grid" width="24" height="24" patternUnits="userSpaceOnUse">
@@ -163,7 +167,7 @@ export function NetworkSearchPage() {
                   fill="none"
                   stroke="var(--cobalt)"
                   strokeWidth="1"
-                  opacity="0.55"
+                  className="ring-pulse"
                 />
                 <circle
                   cx={originPoint.x}
@@ -180,8 +184,9 @@ export function NetworkSearchPage() {
 
             {results.map((item) => {
               const p = projectPoint(item.hospital.lat, item.hospital.lng);
+              const active = hoveredId === item.id;
               return (
-                <g key={item.id}>
+                <g key={item.id} style={{ transition: 'opacity 180ms ease' }}>
                   {originPoint && (
                     <line
                       x1={originPoint.x}
@@ -189,18 +194,23 @@ export function NetworkSearchPage() {
                       x2={p.x}
                       y2={p.y}
                       stroke="var(--cobalt)"
-                      strokeWidth="0.9"
-                      strokeDasharray="3 3"
-                      opacity="0.5"
+                      strokeWidth={active ? '1.8' : '0.9'}
+                      strokeDasharray={active ? 'none' : '3 3'}
+                      opacity={active ? '1' : '0.45'}
                     />
                   )}
-                  <circle cx={p.x} cy={p.y} r="5" fill="var(--ink)" />
+                  <circle
+                    cx={p.x}
+                    cy={p.y}
+                    r={active ? '7.5' : '5'}
+                    fill={active ? 'var(--cobalt)' : 'var(--ink)'}
+                  />
                   <text
-                    x={p.x + 8}
+                    x={p.x + 10}
                     y={p.y + 3}
                     fontFamily="Geist Mono, monospace"
-                    fontSize="9"
-                    fill="var(--graphite)"
+                    fontSize={active ? '10' : '9'}
+                    fill={active ? 'var(--ink)' : 'var(--graphite)'}
                   >
                     {item.hospital.city}
                     {item.distanceKm !== null ? ` · ${item.distanceKm}km` : ''}
@@ -241,7 +251,12 @@ export function NetworkSearchPage() {
                 {results.length} matching lot(s) ranked by distance → soonest expiry
               </div>
               {results.map((item, index) => (
-                <div key={item.id} className="lender-row">
+                <div
+                  key={item.id}
+                  className={`lender-row ${hoveredId === item.id ? 'lender-row-active' : ''}`}
+                  onMouseEnter={() => setHoveredId(item.id)}
+                  onMouseLeave={() => setHoveredId(null)}
+                >
                   <div>
                     <div
                       style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}
@@ -293,7 +308,7 @@ export function NetworkSearchPage() {
           aria-label="Request emergency loan"
           onClick={() => setSelectedBatch(null)}
         >
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-sheet vr-enter" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
               <div>
                 <span className="eyebrow">One-Tap IOU Request</span>
@@ -344,46 +359,49 @@ export function NetworkSearchPage() {
                 </div>
               )}
 
-              <div className="form-grid-2">
-                <div className="field">
-                  <label htmlFor="req-units" className="field-label">
-                    Units Requested
-                  </label>
-                  <input
-                    id="req-units"
-                    type="number"
-                    min="1"
-                    max={selectedBatch.unitsAvailable}
-                    className="input mono"
-                    value={units}
-                    onChange={(e) => setUnits(e.target.value)}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="req-urgency" className="field-label">
-                    Clinical Urgency
-                  </label>
-                  <select
-                    id="req-urgency"
-                    className="select"
-                    value={urgency}
-                    onChange={(e) => setUrgency(e.target.value)}
-                  >
-                    <option value="CRITICAL">CRITICAL (ER Active)</option>
-                    <option value="HIGH">HIGH (Same Day)</option>
-                    <option value="ROUTINE">ROUTINE (Buffer)</option>
-                  </select>
+              <div className="field">
+                <label htmlFor="req-units" className="field-label">
+                  Units Requested
+                </label>
+                <input
+                  id="req-units"
+                  type="number"
+                  min="1"
+                  max={selectedBatch.unitsAvailable}
+                  className="input mono"
+                  value={units}
+                  onChange={(e) => setUnits(e.target.value)}
+                />
+              </div>
+
+              <div className="field">
+                <span className="field-label">Clinical Urgency</span>
+                <div className="seg-control" role="group" aria-label="Clinical urgency">
+                  {[
+                    { value: 'CRITICAL', label: 'CRITICAL · ER', tone: 'vermilion' },
+                    { value: 'HIGH', label: 'HIGH · 24H', tone: 'amber' },
+                    { value: 'ROUTINE', label: 'ROUTINE', tone: 'neutral' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className={`seg-btn ${urgency === opt.value ? `seg-active-${opt.tone}` : ''}`}
+                      onClick={() => setUrgency(opt.value)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
               <div className="field">
                 <label htmlFor="req-note" className="field-label">
-                  Clinical Justification Note
+                  Clinical Justification Note (no patient PII)
                 </label>
                 <textarea
                   id="req-note"
                   className="textarea"
-                  placeholder="Patient admission context (no patient PII or names)…"
+                  placeholder="Acute admission context…"
                   value={clinicalNote}
                   onChange={(e) => setClinicalNote(e.target.value)}
                 />
