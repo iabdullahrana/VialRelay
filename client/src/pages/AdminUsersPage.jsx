@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Search, X } from 'lucide-react';
+import { Lock, Plus, Search, X } from 'lucide-react';
 import { apiClient, extractApiErrorMessage } from '../api/client.js';
 import { EmptyState, ErrorState, Pagination, TableSkeleton } from '../components/ui/StateViews.jsx';
 import { StatusStamp } from '../components/ui/StatusStamp.jsx';
@@ -55,9 +55,11 @@ export function AdminUsersPage() {
     refetch,
   } = usePaginatedQuery('/users', {}, 20);
 
-  const adminsCount = users.filter((u) => u.role === 'NETWORK_ADMIN').length;
-  const pharmaCount = users.filter((u) => u.role === 'PHARMACIST').length;
-  const inactiveCount = users.filter((u) => !u.isActive).length;
+  const admins = users.filter((u) => u.role === 'NETWORK_ADMIN');
+  const hospitalUsers = users.filter((u) => u.role !== 'NETWORK_ADMIN');
+  const adminsCount = admins.length;
+  const pharmaCount = hospitalUsers.length;
+  const inactiveCount = hospitalUsers.filter((u) => !u.isActive).length;
   const pwStrength = getPasswordStrength(form.password);
   const pwColor =
     pwStrength >= 4 ? 'var(--sage)' : pwStrength >= 2 ? 'var(--amber)' : 'var(--vermilion)';
@@ -150,10 +152,51 @@ export function AdminUsersPage() {
         <TableSkeleton rows={6} />
       ) : error ? (
         <ErrorState message={error} onRetry={refetch} />
-      ) : users.length === 0 ? (
-        <EmptyState eyebrow="Empty" title="No accounts match your search" />
+      ) : hospitalUsers.length === 0 ? (
+        <EmptyState eyebrow="Empty" title="No hospital accounts match your search" />
       ) : (
         <>
+          {admins.length > 0 && (
+            <div
+              className="panel-framed"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 12,
+                marginBottom: 16,
+                padding: '12px 16px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span className="eyebrow">Protected Regulators</span>
+                {admins.map((adminAcct) => (
+                  <span
+                    key={adminAcct.id}
+                    className="mono"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 11.5,
+                      padding: '4px 10px',
+                      border: '1px solid var(--hairline-strong)',
+                      borderRadius: 'var(--radius-xs)',
+                      background: 'var(--paper-sunken)',
+                    }}
+                  >
+                    <Lock size={11} />
+                    {adminAcct.email}
+                  </span>
+                ))}
+              </div>
+              <span className="eyebrow" style={{ color: 'var(--sage)' }}>
+                Cannot be deactivated
+              </span>
+            </div>
+          )}
+
           <div className="ledger-table-wrap">
             <table className="ledger-table">
               <thead>
@@ -167,7 +210,7 @@ export function AdminUsersPage() {
                 </tr>
               </thead>
               <tbody>
-                {users.map((acct) => (
+                {hospitalUsers.map((acct) => (
                   <tr key={acct.id}>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -181,12 +224,9 @@ export function AdminUsersPage() {
                       {acct.email}
                     </td>
                     <td>
-                      <StatusStamp
-                        status={acct.role === 'NETWORK_ADMIN' ? 'REQUESTED' : 'OK'}
-                        label={acct.role.replace('_', ' ')}
-                      />
+                      <StatusStamp status="OK" label={acct.role.replace('_', ' ')} />
                     </td>
-                    <td>{acct.hospital?.name || <span className="muted">All facilities</span>}</td>
+                    <td>{acct.hospital?.name || <span className="muted">Unassigned</span>}</td>
                     <td>
                       <StatusStamp status={acct.isActive ? 'ACTIVE' : 'INACTIVE'} />
                     </td>

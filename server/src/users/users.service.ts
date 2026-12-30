@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -112,6 +113,14 @@ export class UsersService {
 
     const nextRole = dto.role ?? user.role;
     const nextHospitalId = dto.hospitalId !== undefined ? dto.hospitalId : user.hospitalId;
+
+    if (user.role === UserRole.NETWORK_ADMIN && dto.isActive === false) {
+      throw new ForbiddenException('NETWORK_ADMIN accounts cannot be deactivated');
+    }
+
+    if (user.role === UserRole.NETWORK_ADMIN && nextRole !== UserRole.NETWORK_ADMIN) {
+      throw new ForbiddenException('NETWORK_ADMIN accounts cannot be demoted');
+    }
 
     if (nextRole === UserRole.PHARMACIST && !nextHospitalId) {
       throw new BadRequestException('PHARMACIST accounts must be assigned to a hospital');

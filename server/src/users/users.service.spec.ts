@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { Repository } from 'typeorm';
 import type { Hospital } from '../database/entities/hospital.entity.js';
 import type { User } from '../database/entities/user.entity.js';
@@ -39,5 +39,23 @@ describe('UsersService (Module M5)', () => {
         role: UserRole.NETWORK_ADMIN,
       }),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('prevents deactivating a NETWORK_ADMIN account', async () => {
+    const userRepo = {
+      findOne: vi.fn().mockResolvedValue({
+        id: 'admin-1',
+        email: 'admin@vialrelay.org',
+        role: UserRole.NETWORK_ADMIN,
+        hospitalId: null,
+        isActive: true,
+      }),
+    } as unknown as Repository<User>;
+    const hospitalRepo = {} as Repository<Hospital>;
+    const service = new UsersService(userRepo, hospitalRepo);
+
+    await expect(service.update('admin-1', { isActive: false })).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 });
